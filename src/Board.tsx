@@ -10,6 +10,8 @@ import styles from './App.module.css'
 
 Konva.pixelRatio = Math.min(2, window.devicePixelRatio || 1)
 
+const boardFill = '#f5f8ff'
+
 export type BoardTools = { fit(): void; zoom(factor: number): void }
 type Props = {
   game: Game; image: HTMLImageElement; paused: boolean
@@ -93,7 +95,7 @@ function Board({ game, image, paused, guide, opacity, outlines, tools, onZoom }:
       sceneFunc(ctx) {
         ctx.beginPath()
         ctx.rect(0, 0, width, height)
-        ctx.fillStyle = '#eff0e7'
+        ctx.fillStyle = boardFill
         ctx.fill()
         if (guide) {
           ctx.save()
@@ -101,7 +103,7 @@ function Board({ game, image, paused, guide, opacity, outlines, tools, onZoom }:
           ctx.drawImage(image, 0, 0, width, height)
           ctx.restore()
         }
-        ctx.strokeStyle = '#84947e'
+        ctx.strokeStyle = '#708bbd'
         ctx.lineWidth = Math.max(.7, Math.max(width, height) / 650)
         ctx.stroke()
         if (outlines) {
@@ -112,7 +114,7 @@ function Board({ game, image, paused, guide, opacity, outlines, tools, onZoom }:
             trace(ctx, shapes[p.id].segments)
             ctx.restore()
           }
-          ctx.strokeStyle = '#a4ae9c'
+          ctx.strokeStyle = '#90a6ce'
           ctx.lineWidth *= .65
           ctx.stroke()
         }
@@ -150,8 +152,8 @@ function Board({ game, image, paused, guide, opacity, outlines, tools, onZoom }:
       const sw = Math.min(width, Math.ceil(p.targetX + bounds.right)) - sx
       const sh = Math.min(height, Math.ceil(p.targetY + bounds.bottom)) - sy
       const node = new Konva.Shape({
-        x: p.x, y: p.y, fill: '#eff0e7', perfectDrawEnabled: false,
-        shadowColor: '#152b1a', shadowBlur: 12, shadowOffset: { x: 2, y: 5 },
+        x: p.x, y: p.y, fill: boardFill, perfectDrawEnabled: false,
+        shadowColor: '#162d4d', shadowBlur: 12, shadowOffset: { x: 2, y: 5 },
         shadowOpacity: .40, shadowEnabled: false, shadowForStrokeEnabled: false,
         sceneFunc(ctx, shape) {
           ctx.beginPath()
@@ -161,7 +163,7 @@ function Board({ game, image, paused, guide, opacity, outlines, tools, onZoom }:
           ctx.clip()
           ctx.drawImage(image, sx, sy, sw, sh, sx - p.targetX, sy - p.targetY, sw, sh)
           ctx.restore()
-          ctx.strokeStyle = 'rgba(28, 48, 34, .40)'
+          ctx.strokeStyle = '#162d4d66'
           ctx.lineWidth = Math.min(Math.min(p.width, p.height) * .08, Math.max(.35, width / 1100))
           ctx.stroke()
         },

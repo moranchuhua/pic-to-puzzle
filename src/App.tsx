@@ -333,7 +333,7 @@ function App() {
     </section>
   </>
 
-  return <div className={game ? styles.app : `${styles.app} ${styles.homeTheme}`}>
+  return <div className={styles.app}>
     <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
       hidden aria-label="选择图片文件"
       onChange={e => {
