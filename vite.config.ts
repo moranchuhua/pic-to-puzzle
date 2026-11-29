@@ -63,6 +63,13 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
+        assetFileNames(asset) {
+          if (asset.originalFileNames.includes('src/assets/favicon.svg')) return 'media/[name][extname]'
+          if (asset.originalFileNames.some(file => file.startsWith('src/assets/puzzles/'))) {
+            return 'media/puzzles/[name][extname]'
+          }
+          return 'assets/[name]-[hash][extname]'
+        },
         manualChunks(id) {
           if (/[/\\]node_modules[/\\](react|react-dom|scheduler)[/\\]/.test(id)) return 'react'
           if (/[/\\]node_modules[/\\]konva[/\\]/.test(id)) return 'konva'

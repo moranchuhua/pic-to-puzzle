@@ -47,6 +47,13 @@ test('starts a built-in puzzle offline under a subdirectory', async ({ page, con
   await page.goto('/workshop/')
   await expect(page.getByText('离线资源已就绪')).toBeVisible()
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true)
+  const mediaPaths = ['/workshop/media/favicon.svg', '/workshop/media/puzzles/gundam.jpg', '/workshop/media/puzzles/miku.jpg']
+  const missingMedia = await page.evaluate(async paths => {
+    const cached = await Promise.all(paths.map(path => caches.match(path, { ignoreVary: true })))
+    return paths.filter((_, index) => !cached[index])
+  }, mediaPaths)
+  expect(missingMedia).toEqual([])
+
   await context.setOffline(true)
   await page.reload()
 
