@@ -15,17 +15,19 @@ const pictures = Object.entries(assets).map(([path, url]) => {
   return { filename, name, url }
 }).sort((a, b) => a.filename.localeCompare(b.filename, 'zh-CN'))
 
+export const hasBuiltinPictures = pictures.length > 0
+
 export function BuiltinPictures({ busy, onSelect }: {
   busy: boolean; onSelect: (picture: BuiltinPicture) => void
 }) {
   const heading = useId()
-  if (!pictures.length) return null
+  if (!hasBuiltinPictures) return null
 
   return <section className={styles.gallery} aria-labelledby={heading}>
     <h2 id={heading}>内置图片</h2>
     <ul>
-      {pictures.map(picture => <li key={picture.filename}>
-        <button disabled={busy} onClick={() => onSelect(picture)}>
+      {pictures.map((picture, index) => <li key={picture.filename}>
+        <button autoFocus={index === 0} disabled={busy} onClick={() => onSelect(picture)}>
           <img src={picture.url} alt="" loading="lazy" decoding="async" />
           <span>{picture.name}</span>
         </button>

@@ -6,7 +6,7 @@
 .intro { text-align: center; margin-bottom: 24px; }
 .intro h1 { font-size: clamp(1.875rem, 6vw, 2.625rem); line-height: 1.2; }
 .intro p { margin-top: 10px; color: var(--muted); font-size: .9375rem; }
-.home > section:not(.intro) + .import { margin-top: 24px; }
+.builtinButton { display: block; min-height: 44px; margin: 0 auto 16px; padding-inline: 23px; }
 .dropzone {
   display: grid;
   justify-items: center;

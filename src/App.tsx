@@ -9,7 +9,7 @@ import { currentElapsed, useGame } from './store'
 import { GameScreen } from './game/GameScreen'
 import { SettingsDialog } from './game/SettingsDialog'
 import { Home } from './home/Home'
-import { BuiltinPictures } from './shared/BuiltinPictures'
+import { BuiltinPictures, hasBuiltinPictures } from './shared/BuiltinPictures'
 import type { BuiltinPicture } from './shared/BuiltinPictures'
 import { Dialog } from './shared/Dialog'
 import ui from './shared/Ui.module.css'
@@ -34,7 +34,7 @@ function App() {
   const [settings, setSettings] = useState<Settings>()
   const [confirm, setConfirm] = useState<Confirm>()
   const [preview, setPreview] = useState(false)
-  const [picturePicker, setPicturePicker] = useState(false)
+  const [picturePicker, setPicturePicker] = useState<'source' | 'builtin'>()
   const [round, setRound] = useState(0)
   const fileInput = useRef<HTMLInputElement>(null)
   const hiddenCount = useRef(0)
@@ -113,7 +113,7 @@ function App() {
   async function selectPicture(source: File | BuiltinPicture) {
     if (busy || settings || confirm || preview) return
     const visibility = hiddenCount.current
-    setPicturePicker(false)
+    setPicturePicker(undefined)
     setError('')
     setBusy(true)
     try {
@@ -189,11 +189,15 @@ function App() {
   }
 
   function pickFile() {
-    setPicturePicker(false)
+    setPicturePicker(undefined)
     fileInput.current?.click()
   }
 
-  function changePicture() { setPicturePicker(true) }
+  function changePicture() { setPicturePicker('source') }
+  function openBuiltinPictures() { setPicturePicker('builtin') }
+  function closePicturePicker() {
+    setPicturePicker(picturePicker === 'builtin' && game ? 'source' : undefined)
+  }
 
   async function reload() {
     setReloading(true)
@@ -224,16 +228,24 @@ function App() {
       preview={preview} onPreviewChange={setPreview} onChangePicture={changePicture} onEditDifficulty={editDifficulty} onRestart={restart}
       onRetrySave={() => { void flushSave.current?.() }} reloading={reloading} onReload={() => void reload()} />
       : <Home busy={busy} saved={saved?.game ?? null} storageError={storageError} offline={offline}
-        onPick={pickFile} onSelectPicture={picture => void selectPicture(picture)}
+        onPick={pickFile} onOpenBuiltin={hasBuiltinPictures ? openBuiltinPictures : undefined}
         onImport={file => void selectPicture(file)} onRestore={restore} onDelete={askDelete} />}
 
-    {picturePicker && <Dialog title="更换图片" close={() => setPicturePicker(false)} className={styles.picturePicker}>
-      <header className={ui.dialogHeader}><h2>更换图片</h2></header>
-      <BuiltinPictures busy={busy} onSelect={picture => void selectPicture(picture)} />
-      <footer className={ui.actions}>
-        <button onClick={() => setPicturePicker(false)}>取消</button>
-        <button className={ui.primary} onClick={pickFile}>选择本机图片</button>
-      </footer>
+    {picturePicker && <Dialog title={picturePicker === 'builtin' ? '选择内置图片' : '更换图片'}
+      close={closePicturePicker} className={styles.picturePicker}>
+      {picturePicker === 'builtin' ? <>
+        <BuiltinPictures busy={busy} onSelect={picture => void selectPicture(picture)} />
+        <footer className={ui.actions}>
+          <button onClick={closePicturePicker}>{game ? '返回' : '取消'}</button>
+        </footer>
+      </> : <>
+        <header className={ui.dialogHeader}><h2>更换图片</h2></header>
+        <footer className={ui.actions}>
+          <button onClick={closePicturePicker}>取消</button>
+          {hasBuiltinPictures && <button autoFocus aria-haspopup="dialog" onClick={openBuiltinPictures}>选择内置图片</button>}
+          <button autoFocus={!hasBuiltinPictures} className={ui.primary} onClick={pickFile}>选择本机图片</button>
+        </footer>
+      </>}
     </Dialog>}
     {settings && <SettingsDialog picture={settings.picture} edit={settings.edit} current={game} cancel={cancelSettings} storageLoading={loadingSave}
       start={(grid, difficulty) => overwrite(settings.edit ? '确认应用' : '覆盖并开始',
