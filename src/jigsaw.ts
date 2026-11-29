@@ -16,12 +16,15 @@ export function edge(start: Point, end: Point, depth: number, reverse = false): 
     start.x + along * dx - across * depth * dy / length,
     start.y + along * dy + across * depth * dx / length,
   )
+  const tabStart = at(.40, 0)
+  const tabEnd = at(.60, 0)
+  // 接口两侧沿格线直走，曲线首尾的切线也沿格线，避免接缝处出现折角。
   const segments: Segment[] = depth === 0 ? [{ start, end }] : [
-    { start, controls: [at(.18, 0), at(.28, -.10)], end: at(.40, 0) },
-    { start: at(.40, 0), controls: [at(.49, .07), at(.29, .17)], end: at(.35, .60) },
+    { start, end: tabStart },
+    { start: tabStart, controls: [at(.49, 0), at(.29, .17)], end: at(.35, .60) },
     { start: at(.35, .60), controls: [at(.39, 1.12), at(.61, 1.12)], end: at(.65, .60) },
-    { start: at(.65, .60), controls: [at(.71, .17), at(.51, .07)], end: at(.60, 0) },
-    { start: at(.60, 0), controls: [at(.72, -.10), at(.82, 0)], end },
+    { start: at(.65, .60), controls: [at(.71, .17), at(.51, 0)], end: tabEnd },
+    { start: tabEnd, end },
   ]
   return reverse ? segments.reverse().map(s => ({
     start: s.end, end: s.start,

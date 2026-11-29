@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { makePieces } from './game'
 import { scatter, shapesFor, trace } from './jigsaw'
 
-it('rebuilds deterministic complementary Béziers with a straight outer frame', () => {
+it('rebuilds complementary tabs with straight edges outside the curved connectors', () => {
   const grid = { rows: 3, cols: 4 }
   const pieces = makePieces(107, 89, grid)
   const shapes = shapesFor(107, 89, grid)
@@ -23,11 +23,21 @@ it('rebuilds deterministic complementary Béziers with a straight outer frame', 
     else expect(absolute(id, 2, true)).toEqual(absolute(id + grid.cols, 0))
     if (col === grid.cols - 1) expect(shapes[id].sides[1]).toHaveLength(1)
     else expect(absolute(id, 1)).toEqual(absolute(id + 1, 3, true))
+    for (const [sideIndex, side] of shapes[id].sides.entries()) {
+      expect(side.map(segment => Boolean(segment.controls))).toEqual(
+        side.length === 1 ? [false] : [false, true, true, true, false],
+      )
+      const axis = sideIndex % 2 === 0 ? 'y' : 'x'
+      const first = side[0]
+      const last = side[side.length - 1]
+      expect(first.end[axis]).toBe(first.start[axis])
+      expect(last.start[axis]).toBe(first.start[axis])
+      expect(last.end[axis]).toBe(first.start[axis])
+    }
     for (const [i, segment] of shapes[id].segments.entries()) {
       expect(segment.end).toEqual(shapes[id].segments[(i + 1) % shapes[id].segments.length].start)
     }
   }
-  expect(shapes[0].sides[1]).toHaveLength(5)
   let curves = 0, closed = false
   trace({
     moveTo() {}, lineTo() {}, closePath() { closed = true },
@@ -36,7 +46,7 @@ it('rebuilds deterministic complementary Béziers with a straight outer frame', 
       curves++
     },
   }, shapes[0].segments)
-  expect(curves).toBe(10)
+  expect(curves).toBe(6)
   expect(closed).toBe(true)
 })
 
