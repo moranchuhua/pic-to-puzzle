@@ -151,7 +151,7 @@ function App() {
   const [confirm, setConfirm] = useState<Confirm>()
   const [preview, setPreview] = useState(false)
   const [drawer, setDrawer] = useState(false)
-  const [guide, setGuide] = useState(false)
+  const [guide, setGuide] = useState(true)
   const [opacity, setOpacity] = useState(20)
   const [outlines, setOutlines] = useState(true)
   const [zoom, setZoom] = useState(1)
