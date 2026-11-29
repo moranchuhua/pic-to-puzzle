@@ -43,6 +43,7 @@
 
 .banner { padding: 8px 16px; color: #862b20; background: #fae9e1; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .banner button { min-height: 32px; }
+.picturePicker > section { margin-block: 16px; }
 
 @media (max-width: 650px) {
   .app { --app-header-height: 58px; }

@@ -109,6 +109,87 @@ async function drag(page: Page, piece: Piece) {
   await page.mouse.up()
 }
 
+test('starts a built-in puzzle, restores it and switches to a local picture through the chooser', async ({ page }) => {
+  await page.goto('/')
+  const gallery = page.getByRole('region', { name: '内置图片' })
+  const mountain = gallery.getByRole('button', { name: '山间湖泊' })
+  await expect.poll(() => mountain.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
+  await mountain.click()
+  const settings = page.getByRole('dialog', { name: '设置拼图' })
+  await expect(settings.getByRole('img', { name: '完整图片预览' })).toBeVisible()
+  await expect(settings.getByText('山间湖泊', { exact: true })).toBeVisible()
+  await selectGrid(page, '2', '2')
+  await settings.getByRole('button', { name: '开始拼图' }).click()
+  await expect(workspace(page).locator('canvas')).toHaveCount(3)
+  const before = await record(page)
+  expect(before).toMatchObject({ name: '山间湖泊', width: 1536, height: 1024, rows: 2, cols: 2 })
+
+  await page.reload()
+  await expect(page.getByRole('region', { name: '最近一局' })).toContainText('山间湖泊')
+  await page.getByRole('button', { name: '继续游戏' }).click()
+  await expect(workspace(page).locator('canvas')).toHaveCount(3)
+  await expect(page.getByText('山间湖泊', { exact: true })).toBeVisible()
+
+  await page.getByRole('button', { name: '更换图片' }).click()
+  const picker = page.getByRole('dialog', { name: '更换图片' })
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    picker.getByRole('button', { name: '选择本机图片' }).click(),
+  ])
+  await chooser.setFiles(await canvasImage(page))
+  await expect(settings.getByText('山色.png', { exact: true })).toBeVisible()
+  await settings.getByRole('button', { name: '开始拼图' }).click()
+  const confirmation = page.getByRole('dialog', { name: '覆盖当前游戏' })
+  expect((await record(page)).pieces).toEqual(before.pieces)
+  await confirmation.getByRole('button', { name: '覆盖并开始' }).click()
+  expect(await record(page)).toMatchObject({ name: '山色.png', moves: 0 })
+})
+
+test.describe('replacing a local picture with a built-in picture', () => {
+  test.use({ serviceWorkers: 'block' })
+
+  test('preserves progress when cancelled or when a picture fails to load', async ({ page }) => {
+    await page.goto('/')
+    await start(page)
+    await drag(page, (await record(page)).pieces[0])
+    await expect(statValue(page, '已归位')).toHaveText('1 / 4')
+    const before = await record(page)
+    const changePicture = page.getByRole('button', { name: '更换图片' })
+    const picker = page.getByRole('dialog', { name: '更换图片' })
+    const mountain = picker.getByRole('button', { name: '山间湖泊' })
+    const settings = page.getByRole('dialog', { name: '设置拼图' })
+
+    await changePicture.click()
+    await picker.getByRole('button', { name: '取消' }).click()
+    await expect(picker).toBeHidden()
+
+    await page.route('**/assets/*.webp', async route => {
+      if (route.request().resourceType() === 'fetch') await route.fulfill({ status: 404 })
+      else await route.continue()
+    })
+    await changePicture.click()
+    await mountain.click()
+    await expect(page.getByRole('alert')).toContainText('无法加载内置图片')
+    await expect(settings).toBeHidden()
+    expect((await record(page)).pieces).toEqual(before.pieces)
+    await page.unroute('**/assets/*.webp')
+
+    await changePicture.click()
+    await mountain.click()
+    await settings.getByRole('button', { name: '取消' }).click()
+    await expect(settings).toBeHidden()
+    await expect(statValue(page, '已归位')).toHaveText('1 / 4')
+    expect((await record(page)).pieces).toEqual(before.pieces)
+
+    await changePicture.click()
+    await mountain.click()
+    await settings.getByRole('button', { name: '开始拼图' }).click()
+    await page.getByRole('dialog', { name: '覆盖当前游戏' })
+      .getByRole('button', { name: '覆盖并开始' }).click()
+    expect(await record(page)).toMatchObject({ name: '山间湖泊', moves: 0 })
+  })
+})
+
 test('imports a local image, reports invalid files and enforces custom limits', async ({ page }, info) => {
   await page.goto('/')
   await expect(page.getByRole('button', { name: '选择本机图片' })).toBeEnabled()
@@ -419,6 +500,11 @@ test('uses the real hit outline, counts drags, snaps and completes the puzzle', 
   await expect(page.getByRole('img', { name: '已完成的完整拼图' })).toBeVisible()
   expect((await record(page)).pieces.every(p => p.locked)).toBe(true)
   await page.screenshot({ path: info.outputPath('complete.png') })
+  await page.getByRole('region', { name: '工作区' }).getByRole('button', { name: '更换图片' }).click()
+  const picker = page.getByRole('dialog', { name: '更换图片' })
+  await expect(picker.getByRole('button', { name: '山间湖泊' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(picker).toBeHidden()
   await page.getByRole('button', { name: '再挑战一次' }).click()
   await expect(statValue(page, '移动次数')).toHaveText('0')
 })
@@ -661,4 +747,20 @@ test('first offline canvas load works after caching under a subdirectory with Va
     const requests = (await Promise.all((await caches.keys()).map(async name => (await caches.open(name)).keys()))).flat()
     return requests.some(request => request.url.startsWith('blob:'))
   })).toBe(false)
+})
+
+test('starts a built-in puzzle offline under a subdirectory', async ({ page, context }) => {
+  await page.goto('/workshop/')
+  await expect(page.getByText('离线资源已就绪')).toBeVisible()
+  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true)
+  await context.setOffline(true)
+  await page.reload()
+
+  const mountain = page.getByRole('button', { name: '山间湖泊' })
+  await expect.poll(() => mountain.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
+  await mountain.click()
+  await expect(page.getByRole('dialog', { name: '设置拼图' })).toBeVisible()
+  await page.getByRole('button', { name: '开始拼图' }).click()
+  await expect(workspace(page).locator('canvas')).toHaveCount(3)
+  expect(await record(page)).toMatchObject({ name: '山间湖泊' })
 })

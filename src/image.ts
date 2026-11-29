@@ -76,6 +76,16 @@ export async function decode(blob: Blob): Promise<HTMLImageElement> {
   }
 }
 
+export async function fetchPicture(url: string, name: string): Promise<File> {
+  try {
+    const response = await fetch(url)
+    if (response.ok) return new File([await response.blob()], name)
+  } catch {
+    // 网络中断和响应读取失败共用同一条提示。
+  }
+  throw new Error('无法加载内置图片，请重试。')
+}
+
 export async function importPicture(file: File): Promise<Picture> {
   if (file.size > maxBytes) throw new Error('图片超过 60 MiB，请选择较小的文件。')
   // 先检查文件签名，再用浏览器解码确认图片完整。扩展名和文件声明的 MIME 类型都可能不准确。

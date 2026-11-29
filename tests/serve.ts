@@ -7,6 +7,7 @@ export const baseURL = 'http://127.0.0.1:4173'
 const root = resolve('dist')
 const types: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript',
+  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp',
 }
 
 export default async function serve() {
@@ -14,10 +15,10 @@ export default async function serve() {
     try {
       const { pathname } = new URL(request.url ?? '/', baseURL)
       const name = pathname.startsWith('/workshop/') ? pathname.slice(10) : pathname.slice(1)
-      const path = resolve(root, name || 'index.html')
+      const path = resolve(root, decodeURIComponent(name) || 'index.html')
       if (!path.startsWith(root + sep) || !(await stat(path)).isFile()) throw new Error()
       response.writeHead(200, {
-        'Content-Type': types[extname(path)] || 'application/octet-stream',
+        'Content-Type': types[extname(path).toLowerCase()] || 'application/octet-stream',
         'Vary': 'Sec-Fetch-Dest',
         'Cache-Control': 'no-cache',
       })

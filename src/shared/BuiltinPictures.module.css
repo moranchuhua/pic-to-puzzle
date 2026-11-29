@@ -1,0 +1,25 @@
+.gallery h2 { font-size: 1rem; margin-bottom: 10px; }
+.gallery ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
+  gap: 10px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.gallery button {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  padding: 6px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.gallery img {
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  object-fit: contain;
+  border-radius: 4px;
+  background: var(--tint);
+}
+.gallery span { padding-inline: 2px; }

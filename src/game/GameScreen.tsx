@@ -32,7 +32,7 @@ type Props = {
   offline: string
   preview: boolean
   onPreviewChange: (open: boolean) => void
-  onPick: () => void
+  onChangePicture: () => void
   onEditDifficulty: () => void
   onRestart: () => void
   onRetrySave: () => void
@@ -60,7 +60,7 @@ function Clock() {
 }
 
 export function GameScreen({ game, image, round, busy, status, offline, preview,
-  onPreviewChange, onPick, onEditDifficulty, onRestart, onRetrySave, reloading, onReload }: Props) {
+  onPreviewChange, onChangePicture, onEditDifficulty, onRestart, onRetrySave, reloading, onReload }: Props) {
   const paused = useGame(s => s.paused)
   const [drawerRound, setDrawerRound] = useState<number>()
   const drawer = drawerRound === round
@@ -89,7 +89,7 @@ export function GameScreen({ game, image, round, busy, status, offline, preview,
       <h2>参考原图</h2>
       <div className={styles.thumbnail}>{gameUrl && <img src={gameUrl} alt="参考原图缩略图" />}</div>
       <p title={game.name}>{game.name}</p>
-      <button onClick={() => { setDrawerRound(undefined); onPreviewChange(true) }}>查看完整原图</button>
+      <button disabled={busy} onClick={() => { setDrawerRound(undefined); onPreviewChange(true) }}>查看完整原图</button>
     </section>
     <section className={styles.assists}>
       <h2>辅助显示</h2>
@@ -107,7 +107,7 @@ export function GameScreen({ game, image, round, busy, status, offline, preview,
     </section>
     <section className={styles.sideActions}>
       <button disabled={paused || done} onClick={() => { setDrawerRound(undefined); organize() }}>整理碎片</button>
-      <button onClick={() => { setDrawerRound(undefined); onRestart() }}>重新挑战</button>
+      <button disabled={busy} onClick={() => { setDrawerRound(undefined); onRestart() }}>重新挑战</button>
     </section>
   </>
 
@@ -116,7 +116,7 @@ export function GameScreen({ game, image, round, busy, status, offline, preview,
       <section className={styles.gameInfo} aria-label="游戏信息">
         <div className={styles.gridInfo}>
           <b>{game.rows} × {game.cols}</b><span>{game.pieces.length} 块</span>
-          <button onClick={onEditDifficulty}>修改难度</button>
+          <button disabled={busy} onClick={onEditDifficulty}>修改难度</button>
         </div>
         <dl className={styles.stats}>
           <div><dt>用时</dt><dd><Clock /></dd></div>
@@ -141,9 +141,9 @@ export function GameScreen({ game, image, round, busy, status, offline, preview,
               <p>{game.pieces.length} 块 · {formatTime(game.elapsed)} · {game.moves} 次移动</p>
             </div>
             <div className={styles.resultActions}>
-              <button disabled={busy} onClick={onPick}>更换图片</button>
-              <button onClick={onEditDifficulty}>修改难度</button>
-              <button className={ui.primary} onClick={onRestart}>再挑战一次</button>
+              <button disabled={busy} onClick={onChangePicture}>更换图片</button>
+              <button disabled={busy} onClick={onEditDifficulty}>修改难度</button>
+              <button className={ui.primary} disabled={busy} onClick={onRestart}>再挑战一次</button>
             </div>
           </div> : image && <BoardErrorBoundary key={round} fallback={<div className={styles.cover}>
             <h2 role="alert">无法加载拼图工作区</h2>

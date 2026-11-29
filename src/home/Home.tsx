@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react'
 import type { Game } from '../game'
+import { BuiltinPictures } from '../shared/BuiltinPictures'
+import type { BuiltinPicture } from '../shared/BuiltinPictures'
 import ui from '../shared/Ui.module.css'
 import styles from './Home.module.css'
 
@@ -9,12 +11,13 @@ type Props = {
   storageError: string
   offline: string
   onPick: () => void
+  onSelectPicture: (picture: BuiltinPicture) => void
   onImport: (file: File) => void
   onRestore: () => void
   onDelete: () => void
 }
 
-export function Home({ busy, saved, storageError, offline, onPick, onImport, onRestore, onDelete }: Props) {
+export function Home({ busy, saved, storageError, offline, onPick, onSelectPicture, onImport, onRestore, onDelete }: Props) {
   const [over, setOver] = useState(false)
   const dragDepth = useRef(0)
 
@@ -23,7 +26,8 @@ export function Home({ busy, saved, storageError, offline, onPick, onImport, onR
       <h1>把图片变成拼图</h1>
       <p>选一张喜欢的图片，从几块开始慢慢拼。</p>
     </section>
-    <section aria-label="图片导入">
+    <BuiltinPictures busy={busy} onSelect={onSelectPicture} />
+    <section className={styles.import} aria-label="图片导入">
       <div className={`${styles.dropzone} ${over ? styles.over : ''}`}
         onDragEnter={e => { e.preventDefault(); dragDepth.current++; setOver(true) }}
         onDragOver={e => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy' }}

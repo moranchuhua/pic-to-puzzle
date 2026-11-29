@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { complete } from './game'
 import type { Difficulty, Grid, Picture } from './game'
-import { decode, importPicture } from './image'
+import { decode, fetchPicture, importPicture } from './image'
 import { InvalidSave, SaveConflict, StorageBlocked, saveQueue, saveSession } from './persistence'
 import type { SaveStatus } from './persistence'
 import { watchOffline } from './offline'
@@ -9,6 +9,8 @@ import { currentElapsed, useGame } from './store'
 import { GameScreen } from './game/GameScreen'
 import { SettingsDialog } from './game/SettingsDialog'
 import { Home } from './home/Home'
+import { BuiltinPictures } from './shared/BuiltinPictures'
+import type { BuiltinPicture } from './shared/BuiltinPictures'
 import { Dialog } from './shared/Dialog'
 import ui from './shared/Ui.module.css'
 import styles from './App.module.css'
@@ -32,6 +34,7 @@ function App() {
   const [settings, setSettings] = useState<Settings>()
   const [confirm, setConfirm] = useState<Confirm>()
   const [preview, setPreview] = useState(false)
+  const [picturePicker, setPicturePicker] = useState(false)
   const [round, setRound] = useState(0)
   const fileInput = useRef<HTMLInputElement>(null)
   const hiddenCount = useRef(0)
@@ -107,12 +110,14 @@ function App() {
     setSettings(undefined)
   }
 
-  async function importFile(file: File) {
+  async function selectPicture(source: File | BuiltinPicture) {
     if (busy || settings || confirm || preview) return
     const visibility = hiddenCount.current
+    setPicturePicker(false)
     setError('')
     setBusy(true)
     try {
+      const file = source instanceof File ? source : await fetchPicture(source.url, source.name)
       const picture = await importPicture(file)
       const decoded = await decode(picture.blob)
       if (visibility !== hiddenCount.current || document.hidden) useGame.getState().pause()
@@ -183,7 +188,12 @@ function App() {
     if (game && image) openSettings(game, image, true)
   }
 
-  function pick() { fileInput.current?.click() }
+  function pickFile() {
+    setPicturePicker(false)
+    fileInput.current?.click()
+  }
+
+  function changePicture() { setPicturePicker(true) }
 
   async function reload() {
     setReloading(true)
@@ -197,25 +207,34 @@ function App() {
       onChange={e => {
         const file = e.target.files?.[0]
         e.target.value = ''
-        if (file) void importFile(file)
+        if (file) void selectPicture(file)
       }} />
     <header className={styles.top}>
       <div className={styles.brand}>
         <span className={styles.logo} aria-hidden="true"><i /></span>
         <strong>拼图工坊</strong>
       </div>
-      {game && <button disabled={busy} onClick={pick}>更换图片</button>}
+      {game && <button disabled={busy} onClick={changePicture}>更换图片</button>}
     </header>
     {error && <div className={styles.banner} role="alert">{error}
       <button onClick={() => setError('')} aria-label="关闭错误提示">×</button>
     </div>}
 
     {game ? <GameScreen game={game} image={image} round={round} busy={busy} status={status} offline={offline}
-      preview={preview} onPreviewChange={setPreview} onPick={pick} onEditDifficulty={editDifficulty} onRestart={restart}
+      preview={preview} onPreviewChange={setPreview} onChangePicture={changePicture} onEditDifficulty={editDifficulty} onRestart={restart}
       onRetrySave={() => { void flushSave.current?.() }} reloading={reloading} onReload={() => void reload()} />
       : <Home busy={busy} saved={saved?.game ?? null} storageError={storageError} offline={offline}
-        onPick={pick} onImport={file => void importFile(file)} onRestore={restore} onDelete={askDelete} />}
+        onPick={pickFile} onSelectPicture={picture => void selectPicture(picture)}
+        onImport={file => void selectPicture(file)} onRestore={restore} onDelete={askDelete} />}
 
+    {picturePicker && <Dialog title="更换图片" close={() => setPicturePicker(false)} className={styles.picturePicker}>
+      <header className={ui.dialogHeader}><h2>更换图片</h2></header>
+      <BuiltinPictures busy={busy} onSelect={picture => void selectPicture(picture)} />
+      <footer className={ui.actions}>
+        <button onClick={() => setPicturePicker(false)}>取消</button>
+        <button className={ui.primary} onClick={pickFile}>选择本机图片</button>
+      </footer>
+    </Dialog>}
     {settings && <SettingsDialog picture={settings.picture} edit={settings.edit} current={game} cancel={cancelSettings} storageLoading={loadingSave}
       start={(grid, difficulty) => overwrite(settings.edit ? '确认应用' : '覆盖并开始',
         () => startRound(settings.picture, settings.image, grid, difficulty))} />}
