@@ -140,7 +140,7 @@ export function GameScreen({ game, image, round, busy, status, offline, preview,
               <h1 ref={resultHeading} tabIndex={-1}>拼图完成</h1>
               <p>{game.pieces.length} 块 · {formatTime(game.elapsed)} · {game.moves} 次移动</p>
             </div>
-            <div className={styles.resultActions}>
+            <div className={`${styles.resultActions} ${ui.actions}`}>
               <button disabled={busy} onClick={onChangePicture}>更换图片</button>
               <button disabled={busy} onClick={onEditDifficulty}>修改难度</button>
               <button className={ui.primary} disabled={busy} onClick={onRestart}>再挑战一次</button>

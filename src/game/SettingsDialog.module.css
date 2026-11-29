@@ -23,9 +23,8 @@
 .customGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 9px; }
 .customGrid label { display: grid; gap: 3px; font-size: .8125rem; }
 .customGrid input { width: 100%; padding: 4px 7px; border: 1px solid var(--tint-border); border-radius: 6px; background: #fff; color: var(--ink); }
-.gridTotal, .gridError { margin-top: 10px; font-size: .875rem; }
+.gridStatus { margin-top: 10px; font-size: .875rem; }
 .gridTotal { color: var(--accent); font-weight: 700; }
-.gridError { composes: error from "../shared/Ui.module.css"; }
 .settingsBody + footer { margin-top: 16px; }
 
 @media (max-width: 650px) {

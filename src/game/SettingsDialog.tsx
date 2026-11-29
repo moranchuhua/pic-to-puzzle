@@ -60,7 +60,7 @@ export function SettingsDialog({ picture, edit, current, storageLoading, cancel,
           <label>行数<input inputMode="numeric" value={rows} onChange={e => setDraft({ rows: e.target.value, cols })} /></label>
           <label>列数<input inputMode="numeric" value={cols} onChange={e => setDraft({ rows, cols: e.target.value })} /></label>
         </div>}
-        <p className={allowed ? styles.gridTotal : styles.gridError} aria-live="polite">
+        <p className={`${styles.gridStatus} ${allowed ? styles.gridTotal : ui.error}`} aria-live="polite">
           {allowed ? `${grid.rows} 行 × ${grid.cols} 列 · 共 ${grid.rows * grid.cols} 块`
             : `请输入正整数，共 2–400 块。最多 ${picture.height} 行、${picture.width} 列。`}
         </p>
