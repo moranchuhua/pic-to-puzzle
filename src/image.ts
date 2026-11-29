@@ -1,6 +1,68 @@
 import type { Picture } from './game'
 
 const maxBytes = 60 * 1024 * 1024
+const maxSourcePixels = 40_000_000
+const pngSignature = [137, 80, 78, 71, 13, 10, 26, 10]
+const unreadable = '无法解码此图片，文件可能已损坏。'
+
+function tag(bytes: Uint8Array, offset: number) {
+  return String.fromCharCode(...bytes.subarray(offset, offset + 4))
+}
+
+async function jpegDimensions(file: Blob) {
+  // 跳过元数据段，每次只读取一个窗口，直到遇到首个图像帧。
+  let offset = 2
+  let start = 0
+  let view = new DataView(new ArrayBuffer(0))
+  while (offset + 2 <= file.size) {
+    if (offset + 9 > start + view.byteLength) {
+      start = offset
+      view = new DataView(await file.slice(start, start + 64 * 1024).arrayBuffer())
+    }
+    const i = offset - start
+    if (view.getUint8(i) !== 0xff) break
+    const marker = view.getUint8(i + 1)
+    if (marker === 0xff) { offset++; continue }
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) { offset += 2; continue }
+    if (marker === 0 || marker === 0xd8 || marker === 0xd9 || marker === 0xda || i + 4 > view.byteLength) break
+    const size = view.getUint16(i + 2)
+    if (size < 2 || offset + 2 + size > file.size) break
+    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+      if (size < 8 || i + 9 > view.byteLength) break
+      return { width: view.getUint16(i + 7), height: view.getUint16(i + 5) }
+    }
+    offset += 2 + size
+  }
+  throw new Error(unreadable)
+}
+
+function webpDimensions(bytes: Uint8Array, fileSize: number) {
+  if (bytes.length < 25) throw new Error(unreadable)
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  const length = view.getUint32(16, true)
+  if (20 + length > fileSize || 12 + length > view.getUint32(4, true)) throw new Error(unreadable)
+  const chunk = tag(bytes, 12)
+  if (chunk === 'VP8X' && length >= 10 && bytes.length >= 30) {
+    const read24 = (offset: number) => view.getUint16(offset, true) + bytes[offset + 2] * 65536
+    return { width: 1 + read24(24), height: 1 + read24(27) }
+  }
+  if (chunk === 'VP8L' && length >= 5 && bytes[20] === 0x2f) {
+    const bits = view.getUint32(21, true)
+    return { width: 1 + (bits & 0x3fff), height: 1 + ((bits >>> 14) & 0x3fff) }
+  }
+  if (chunk === 'VP8 ' && length >= 10 && bytes.length >= 30 &&
+    bytes[23] === 0x9d && bytes[24] === 0x01 && bytes[25] === 0x2a) {
+    return { width: view.getUint16(26, true) & 0x3fff, height: view.getUint16(28, true) & 0x3fff }
+  }
+  throw new Error(unreadable)
+}
+
+function pngDimensions(bytes: Uint8Array) {
+  if (bytes.length < 24 || tag(bytes, 12) !== 'IHDR') throw new Error(unreadable)
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  if (view.getUint32(8) !== 13) throw new Error(unreadable)
+  return { width: view.getUint32(16), height: view.getUint32(20) }
+}
 
 export async function decode(blob: Blob): Promise<HTMLImageElement> {
   const url = URL.createObjectURL(blob)
@@ -17,18 +79,20 @@ export async function decode(blob: Blob): Promise<HTMLImageElement> {
 export async function importPicture(file: File): Promise<Picture> {
   if (file.size > maxBytes) throw new Error('图片超过 60 MiB，请选择较小的文件。')
   // 先检查文件签名，再用浏览器解码确认图片完整。扩展名和文件声明的 MIME 类型都可能不准确。
-  const b = new Uint8Array(await file.slice(0, 12).arrayBuffer())
-  const png = [137, 80, 78, 71, 13, 10, 26, 10].every((byte, i) => byte === b[i])
+  const b = new Uint8Array(await file.slice(0, 30).arrayBuffer())
+  const png = pngSignature.every((byte, i) => byte === b[i])
   const jpeg = b[0] === 255 && b[1] === 216 && b[2] === 255
-  const webp = String.fromCharCode(...b.slice(0, 4)) === 'RIFF' &&
-    String.fromCharCode(...b.slice(8, 12)) === 'WEBP'
+  const webp = tag(b, 0) === 'RIFF' && tag(b, 8) === 'WEBP'
   if (!png && !jpeg && !webp) throw new Error('无法识别图片格式，请选择 JPG、PNG 或 WebP。')
   const mime = png ? 'image/png' : jpeg ? 'image/jpeg' : 'image/webp'
+  const source = png ? pngDimensions(b) : jpeg ? await jpegDimensions(file) : webpDimensions(b, file.size)
+  if (!source.width || !source.height) throw new Error(unreadable)
+  if (source.width * source.height > maxSourcePixels) throw new Error('原图超过 4000 万像素，请缩小后重试。')
   let image: HTMLImageElement
   try {
     image = await decode(file.slice(0, file.size, mime))
   } catch {
-    throw new Error('无法解码此图片，文件可能已损坏。')
+    throw new Error(unreadable)
   }
   const scale = Math.min(1, 1800 / Math.max(image.naturalWidth, image.naturalHeight))
   const width = Math.round(image.naturalWidth * scale)

@@ -5,15 +5,34 @@ import type { Game } from './game'
 import { decode } from './image'
 
 interface PuzzleDB extends DBSchema {
-  games: { key: string; value: Game }
+  games: { key: string; value: Game | number }
 }
 
 const key = 'latest'
+const revisionKey = 'latest-revision'
 let database: ReturnType<typeof openDB<PuzzleDB>> | undefined
 
 function db() {
-  database ??= openDB<PuzzleDB>('pic-to-puzzle', 1, {
-    upgrade(instance) { instance.createObjectStore('games') },
+  database ??= new Promise<Awaited<ReturnType<typeof openDB<PuzzleDB>>>>((resolve, reject) => {
+    let blocked = false
+    const opening = openDB<PuzzleDB>('pic-to-puzzle', 2, {
+      upgrade(instance, oldVersion) {
+        if (oldVersion === 0) instance.createObjectStore('games')
+      },
+      blocked() {
+        blocked = true
+        reject(new StorageBlocked('请关闭使用旧版拼图工坊的标签页，再重新加载应用。'))
+      },
+      blocking() {
+        void opening.then(instance => instance.close())
+        if (!blocked) database = undefined
+      },
+      terminated() { if (!blocked) database = undefined },
+    })
+    opening.then(instance => {
+      if (blocked) instance.close()
+      else resolve(instance)
+    }, reject)
   }).catch(error => {
     database = undefined
     throw error
@@ -64,30 +83,69 @@ export function validSave(value: unknown): value is Game {
   return lockedCount <= value.moves && (value.started || (value.moves === 0 && value.elapsed === 0))
 }
 
-export async function loadSave() {
-  const value = await (await db()).get('games', key)
-  if (value === undefined) return null
-  if (!validSave(value)) throw new Error('本地存档已损坏或版本不兼容。')
-  try {
-    const image = await decode(value.blob)
-    if (image.naturalWidth !== value.width || image.naturalHeight !== value.height) throw new Error()
-  } catch {
-    throw new Error('存档中的图片已损坏或尺寸不匹配。')
-  }
-  return value
+export class SaveConflict extends Error {}
+export class InvalidSave extends Error {}
+export class StorageBlocked extends Error {}
+
+function savedRevision(revision: Game | number | undefined, hasGame: boolean) {
+  return typeof revision === 'number' ? revision : hasGame ? 0 : -1
 }
 
-export type SaveStatus = 'idle' | 'pending' | 'saving' | 'saved' | 'failed'
+export function saveSession() {
+  let expected = -1
 
-export function saveQueue(status: (value: SaveStatus) => void, write = async (game: Game) => {
-  await (await db()).put('games', game, key)
-}) {
+  async function commit(game?: Game) {
+    const tx = (await db()).transaction('games', 'readwrite')
+    // 请求失败时，事务本身也会拒绝。提前订阅，保留原始错误供 UI 处理。
+    const settled = tx.done.catch(() => undefined)
+    try {
+      const revision = await tx.store.get(revisionKey)
+      const current = savedRevision(revision, revision === undefined && (await tx.store.count(key)) > 0)
+      if (current !== expected) throw new SaveConflict('存档已在其他标签页更新。')
+      const next = current + 1
+      if (game) await tx.store.put(game, key)
+      else await tx.store.delete(key)
+      await tx.store.put(next, revisionKey)
+      await tx.done
+      expected = next
+    } catch (error) {
+      try { tx.abort() } catch { /* 事务可能已由 IndexedDB 中止。 */ }
+      await settled
+      throw error
+    }
+  }
+
+  return {
+    async load() {
+      const tx = (await db()).transaction('games')
+      const [value, revision] = await Promise.all([tx.store.get(key), tx.store.get(revisionKey), tx.done])
+      expected = savedRevision(revision, value !== undefined)
+      if (value === undefined) return null
+      if (!validSave(value)) throw new InvalidSave('本地存档已损坏或版本不兼容。')
+      try {
+        const image = await decode(value.blob)
+        if (image.naturalWidth !== value.width || image.naturalHeight !== value.height) throw new Error()
+        return { game: value, image }
+      } catch {
+        throw new InvalidSave('存档中的图片已损坏或尺寸不匹配。')
+      }
+    },
+    write: (game: Game) => commit(game),
+    remove: () => commit(),
+  }
+}
+
+export type SaveStatus = 'idle' | 'pending' | 'saving' | 'saved' | 'failed' | 'conflict'
+
+export function saveQueue(status: (value: SaveStatus) => void, write: (game: Game) => Promise<void>) {
   // pending 合并防抖期间的更新，tail 让已经入队的 IndexedDB 写入按顺序完成。
   let timer: ReturnType<typeof setTimeout> | undefined
   let pending: Game | undefined
   let revision = 0
   let tail = Promise.resolve()
+  let conflicted = false
   function flush(snapshot?: Game) {
+    if (conflicted) return tail
     clearTimeout(timer)
     timer = undefined
     const game = snapshot ?? pending
@@ -96,15 +154,24 @@ export function saveQueue(status: (value: SaveStatus) => void, write = async (ga
     const order = ++revision
     status('saving')
     // 较旧的写入可能在下一次排期后才完成，只有最新版本能更新界面上的保存状态。
-    tail = tail.then(() => write(game)).then(
-      () => { if (revision === order) status('saved') },
-      () => { if (revision === order) status('failed') },
+    tail = tail.then(() => conflicted ? undefined : write(game)).then(
+      () => { if (!conflicted && revision === order) status('saved') },
+      error => {
+        if (error instanceof SaveConflict) {
+          conflicted = true
+          clearTimeout(timer)
+          pending = undefined
+          status('conflict')
+        } else if (revision === order) status('failed')
+      },
     )
     return tail
   }
   return {
     flush,
+    dispose() { clearTimeout(timer) },
     schedule(game: Game) {
+      if (conflicted) return
       revision++
       pending = game
       clearTimeout(timer)
@@ -112,8 +179,4 @@ export function saveQueue(status: (value: SaveStatus) => void, write = async (ga
       timer = setTimeout(() => { void flush() }, 700)
     },
   }
-}
-
-export async function deleteSave() {
-  await (await db()).delete('games', key)
 }

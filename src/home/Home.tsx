@@ -37,7 +37,7 @@ export function Home({ busy, saved, storageError, offline, onPick, onImport, onR
         }}>
         <p>将图片拖到这里</p>
         <button className={ui.primary} disabled={busy} onClick={onPick}>{busy ? '请稍候…' : '选择本机图片'}</button>
-        <small>JPG、PNG、WebP · 最大 60 MiB</small>
+        <small>JPG、PNG、WebP · 最大 60 MiB / 4000 万像素</small>
       </div>
       <p className={styles.private}>图片仅在本机处理</p>
     </section>

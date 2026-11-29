@@ -10,11 +10,12 @@ type Props = {
   picture: Picture
   edit: boolean
   current: Game | null
+  storageLoading: boolean
   cancel: () => void
   start: (grid: Grid, difficulty: Difficulty) => void
 }
 
-export function SettingsDialog({ picture, edit, current, cancel, start }: Props) {
+export function SettingsDialog({ picture, edit, current, storageLoading, cancel, start }: Props) {
   const [choice, setChoice] = useState<Difficulty>(edit && current ? current.difficulty : 2)
   const recommendations = useMemo(() => presets.map(p => recommend(p.size, picture.width, picture.height)), [picture])
   const [draft, setDraft] = useState<{ rows: string; cols: string }>()
@@ -35,7 +36,7 @@ export function SettingsDialog({ picture, edit, current, cancel, start }: Props)
         {url && <img src={url} alt="完整图片预览" />}
         <figcaption title={picture.name}>{picture.name}</figcaption>
       </figure>
-      <form id="puzzle-settings" onSubmit={e => { e.preventDefault(); if (allowed) start(grid, choice) }}>
+      <form id="puzzle-settings" onSubmit={e => { e.preventDefault(); if (allowed && !storageLoading) start(grid, choice) }}>
         <fieldset>
           <legend>拼图难度</legend>
           <div className={styles.choices}>
@@ -67,8 +68,8 @@ export function SettingsDialog({ picture, edit, current, cancel, start }: Props)
     </div>
     <footer className={ui.actions}>
       <button onClick={cancel}>取消</button>
-      <button className={ui.primary} disabled={!allowed} type="submit" form="puzzle-settings">
-        {edit ? '应用难度' : '开始拼图'}
+      <button className={ui.primary} disabled={!allowed || storageLoading} type="submit" form="puzzle-settings">
+        {storageLoading ? '正在读取存档…' : edit ? '应用难度' : '开始拼图'}
       </button>
     </footer>
   </Dialog>

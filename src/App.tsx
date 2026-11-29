@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { complete } from './game'
-import type { Difficulty, Game, Grid, Picture } from './game'
+import type { Difficulty, Grid, Picture } from './game'
 import { decode, importPicture } from './image'
-import { deleteSave, loadSave, saveQueue } from './persistence'
+import { InvalidSave, SaveConflict, StorageBlocked, saveQueue, saveSession } from './persistence'
 import type { SaveStatus } from './persistence'
 import { watchOffline } from './offline'
 import { currentElapsed, useGame } from './store'
@@ -18,13 +18,17 @@ type Confirm = { label: string; text: string; action: () => void | Promise<void>
 
 function App() {
   const game = useGame(s => s.game)
+  const [storage] = useState(saveSession)
+  const initialSave = useRef<ReturnType<typeof storage.load>>(undefined)
   const [image, setImage] = useState<HTMLImageElement>()
-  const [saved, setSaved] = useState<Game | null>(null)
+  const [saved, setSaved] = useState<Awaited<ReturnType<typeof storage.load>>>(null)
   const [status, setStatus] = useState<SaveStatus>('idle')
   const [offline, setOffline] = useState('')
   const [error, setError] = useState('')
   const [storageError, setStorageError] = useState('')
-  const [busy, setBusy] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [loadingSave, setLoadingSave] = useState(true)
+  const [reloading, setReloading] = useState(false)
   const [settings, setSettings] = useState<Settings>()
   const [confirm, setConfirm] = useState<Confirm>()
   const [preview, setPreview] = useState(false)
@@ -32,24 +36,30 @@ function App() {
   const fileInput = useRef<HTMLInputElement>(null)
   const hiddenCount = useRef(0)
   const restoreInProgress = useRef(false)
+  const flushSave = useRef<() => Promise<void>>(undefined)
 
   useEffect(() => {
     let cancelled = false
-    loadSave().then(game => {
-      if (!cancelled) setSaved(game)
+    initialSave.current ??= storage.load()
+    void initialSave.current.then(save => {
+      if (!cancelled) setSaved(save)
     }).catch((reason: unknown) => {
       if (cancelled) return
-      const message = reason instanceof Error ? reason.message : ''
-      setStorageError(/^(本地)?存档/.test(message)
-        ? message : '无法读取本地存档，浏览器存储可能不可用。')
-    }).finally(() => { if (!cancelled) setBusy(false) })
+      setStorageError(reason instanceof InvalidSave || reason instanceof StorageBlocked
+        ? reason.message : '无法读取本地存档，浏览器存储可能不可用。')
+    }).finally(() => {
+      if (!cancelled) {
+        initialSave.current = undefined
+        setLoadingSave(false)
+      }
+    })
     return () => { cancelled = true }
-  }, [])
+  }, [storage])
 
   useEffect(() => watchOffline(setOffline), [])
 
   useEffect(() => {
-    const writer = saveQueue(setStatus)
+    const writer = saveQueue(setStatus, storage.write)
     // 存档记下累计时间，其中包括还未结算到游戏状态里的当前计时段。
     const snapshot = () => {
       const state = useGame.getState()
@@ -57,27 +67,32 @@ function App() {
     }
     const unsubscribe = useGame.subscribe((state, previous) => {
       if (!state.game || restoreInProgress.current) return
-      if (state.game === previous.game && state.paused === previous.paused) return
-      const game = snapshot()!
+      if (state.game === previous.game) return
+      const game = { ...state.game, elapsed: currentElapsed(state) }
       if ((state.paused && !previous.paused) || complete(game)) void writer.flush(game)
       else writer.schedule(game)
     })
-    const flush = () => { void writer.flush(snapshot()) }
+    flushSave.current = () => writer.flush(snapshot())
+    const flush = () => {
+      void writer.flush(useGame.getState().since === null ? undefined : snapshot())
+    }
     const hide = () => {
       if (document.visibilityState !== 'hidden') return
       hiddenCount.current++
       const state = useGame.getState()
       if (state.game && !state.paused && !complete(state.game)) state.pause()
-      else flush()
+      flush()
     }
     document.addEventListener('visibilitychange', hide)
     window.addEventListener('pagehide', flush)
     return () => {
       unsubscribe()
+      writer.dispose()
+      flushSave.current = undefined
       document.removeEventListener('visibilitychange', hide)
       window.removeEventListener('pagehide', flush)
     }
-  }, [])
+  }, [storage])
 
   function openSettings(picture: Picture, decoded: HTMLImageElement, edit: boolean) {
     const state = useGame.getState()
@@ -113,6 +128,7 @@ function App() {
     setSettings(undefined)
     setError('')
     setStorageError('')
+    setSaved(null)
     setImage(decoded)
     setRound(n => n + 1)
     useGame.getState().start(picture, grid, difficulty)
@@ -120,28 +136,25 @@ function App() {
   }
 
   function overwrite(label: string, action: Confirm['action']) {
-    const current = game ?? saved
+    if (loadingSave) return
+    const current = game ?? saved?.game
     if (current && !complete(current)) setConfirm({ label, action,
       text: '此操作会覆盖最近一局存档，并重置本局进度、用时和移动次数。' })
     else void action()
   }
 
-  async function restore() {
+  function restore() {
     if (!saved || busy) return
-    setBusy(true)
     setError('')
+    setImage(saved.image)
+    setStatus('saved')
+    setSaved(null)
+    // 读取存档也会更新 Zustand，抑制这一次自动保存。
+    restoreInProgress.current = true
     try {
-      const decoded = await decode(saved.blob)
-      setImage(decoded)
-      setStatus('saved')
-      // 读取存档也会更新 Zustand，抑制这一次自动保存。
-      restoreInProgress.current = true
-      useGame.getState().restore(saved)
-    } catch {
-      setStorageError('无法解码存档图片，请删除存档或导入新图片。')
+      useGame.getState().restore(saved.game)
     } finally {
       restoreInProgress.current = false
-      setBusy(false)
     }
   }
 
@@ -149,11 +162,12 @@ function App() {
     setConfirm({ label: '删除存档', text: '最近一局的图片和进度将从此浏览器删除。', action: async () => {
       setBusy(true)
       try {
-        await deleteSave()
+        await storage.remove()
         setSaved(null)
         setStorageError('')
-      } catch {
-        setStorageError('无法删除存档，请检查浏览器存储。')
+      } catch (reason) {
+        setStorageError(reason instanceof SaveConflict
+          ? '存档已在其他标签页更新，请重新加载应用。' : '无法删除存档，请检查浏览器存储。')
       } finally {
         setBusy(false)
       }
@@ -170,6 +184,12 @@ function App() {
   }
 
   function pick() { fileInput.current?.click() }
+
+  async function reload() {
+    setReloading(true)
+    await flushSave.current?.()
+    window.location.reload()
+  }
 
   return <div className={`${styles.app} ${game ? '' : styles.homePage}`}>
     <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
@@ -191,11 +211,12 @@ function App() {
     </div>}
 
     {game ? <GameScreen game={game} image={image} round={round} busy={busy} status={status} offline={offline}
-      preview={preview} onPreviewChange={setPreview} onPick={pick} onEditDifficulty={editDifficulty} onRestart={restart} />
-      : <Home busy={busy} saved={saved} storageError={storageError} offline={offline}
-        onPick={pick} onImport={file => void importFile(file)} onRestore={() => void restore()} onDelete={askDelete} />}
+      preview={preview} onPreviewChange={setPreview} onPick={pick} onEditDifficulty={editDifficulty} onRestart={restart}
+      onRetrySave={() => { void flushSave.current?.() }} reloading={reloading} onReload={() => void reload()} />
+      : <Home busy={busy} saved={saved?.game ?? null} storageError={storageError} offline={offline}
+        onPick={pick} onImport={file => void importFile(file)} onRestore={restore} onDelete={askDelete} />}
 
-    {settings && <SettingsDialog picture={settings.picture} edit={settings.edit} current={game} cancel={cancelSettings}
+    {settings && <SettingsDialog picture={settings.picture} edit={settings.edit} current={game} cancel={cancelSettings} storageLoading={loadingSave}
       start={(grid, difficulty) => overwrite(settings.edit ? '确认应用' : '覆盖并开始',
         () => startRound(settings.picture, settings.image, grid, difficulty))} />}
     {confirm && <Dialog title={confirm.label === '删除存档' ? '删除本地存档' : '覆盖当前游戏'}

@@ -2,6 +2,7 @@ import { Buffer } from 'node:buffer'
 import { open, unlink } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { makePieces } from '../src/game'
 import type { Game, Piece } from '../src/game'
 
 const workspace = (page: Page) => page.getByTestId('puzzle-canvas')
@@ -72,7 +73,7 @@ async function record(page: Page): Promise<Game> {
   await expect(savedLabel(page)).toBeVisible()
   return page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open('pic-to-puzzle', 1)
+      const request = indexedDB.open('pic-to-puzzle')
       request.onsuccess = () => resolve(request.result)
       request.onerror = () => reject(request.error)
     })
@@ -156,6 +157,182 @@ test('resizes only oversized pictures and preserves the entire aspect ratio', as
   expect([game.width, game.height]).toEqual([1800, 900])
 })
 
+test('rejects an oversized source by its header before calling the image decoder', async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLImageElement.prototype.decode = async () => { throw new Error('unexpected image decode') }
+  })
+  await page.goto('/')
+  const header = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82,
+    0, 0, 0, 0, 0, 0, 0, 0])
+  header.writeUInt32BE(8000, 16)
+  header.writeUInt32BE(6000, 20)
+  await page.getByLabel('选择图片文件').setInputFiles({ name: 'large-pixels.png', mimeType: 'image/png', buffer: header })
+  await expect(page.getByRole('alert')).toContainText('超过 4000 万像素')
+})
+
+test.describe('workspace without its cached modules', () => {
+  test.use({ serviceWorkers: 'block' })
+
+  test('isolates a failed board import, then reloads and restores the game', async ({ page }) => {
+    const boardModule = '**/assets/Board-*.js'
+    await page.route(boardModule, route => route.abort())
+    await page.goto('/')
+    await importImage(page)
+    await selectGrid(page, '2', '2')
+    await page.getByRole('button', { name: '开始拼图' }).click()
+    await expect(page.getByRole('alert')).toHaveText('无法加载拼图工作区')
+    await expect(page.getByRole('button', { name: '更换图片' })).toBeVisible()
+    await page.unroute(boardModule)
+    await page.getByRole('button', { name: '重新加载应用' }).click()
+    await page.getByRole('button', { name: '继续游戏' }).click()
+    await expect(workspace(page).locator('canvas')).toHaveCount(3)
+  })
+})
+
+test('recovers from a blocked database upgrade and restores the legacy save with one decode', async ({ page, context }) => {
+  const legacy = await context.newPage()
+  await legacy.route('**/legacy-fixture', route => route.fulfill({ body: '<!doctype html>', contentType: 'text/html' }))
+  await legacy.goto('/legacy-fixture')
+  const width = 80, height = 60, rows = 1, cols = 2
+  const image = await canvasImage(legacy, width, height)
+  await legacy.evaluate(({ png, game }) => new Promise<void>((resolve, reject) => {
+    const request = indexedDB.open('pic-to-puzzle', 1)
+    request.onupgradeneeded = () => {
+      request.result.createObjectStore('games').put({ ...game,
+        blob: new Blob([Uint8Array.from(png)], { type: 'image/png' }) }, 'latest')
+    }
+    request.onsuccess = () => {
+      window.addEventListener('close-legacy-db', () => request.result.close(), { once: true })
+      resolve()
+    }
+    request.onerror = () => reject(request.error)
+  }), { png: [...image.buffer], game: { version: 1, difficulty: 'custom', name: 'legacy.png',
+    width, height, rows, cols, pieces: makePieces(width, height, { rows, cols }), started: false, elapsed: 0, moves: 0 } })
+  await page.addInitScript(() => {
+    const decode = HTMLImageElement.prototype.decode
+    HTMLImageElement.prototype.decode = function () {
+      const count = Number(document.documentElement.dataset.decodeCount ?? 0)
+      document.documentElement.dataset.decodeCount = String(count + 1)
+      return decode.call(this)
+    }
+  })
+  await page.goto('/')
+  await expect(page.getByRole('alert')).toContainText('请关闭使用旧版拼图工坊的标签页')
+  await legacy.evaluate(() => window.dispatchEvent(new Event('close-legacy-db')))
+  await page.reload()
+  await page.getByRole('button', { name: '继续游戏' }).click()
+  await expect(workspace(page).locator('canvas')).toHaveCount(3)
+  await expect(page.locator('html')).toHaveAttribute('data-decode-count', '1')
+  await page.getByRole('button', { name: '继续拼图' }).click()
+  await page.getByRole('button', { name: '整理碎片' }).click()
+  expect(await record(page)).toMatchObject({ name: 'legacy.png' })
+})
+
+for (const action of ['delete', 'replace'] as const) {
+  test(`stops an old tab from writing after another tab ${action === 'delete' ? 'deletes' : 'replaces'} the save`, async ({ page, context }) => {
+    await page.goto('/')
+    await start(page)
+    const other = await context.newPage()
+    await other.goto('/')
+    if (action === 'delete') {
+      await other.getByRole('button', { name: '删除存档' }).click()
+      await other.getByRole('dialog').getByRole('button', { name: '删除存档' }).click()
+      await expect(other.getByRole('region', { name: '最近一局' })).toBeHidden()
+    } else {
+      await expect(other.getByRole('button', { name: '继续游戏' })).toBeVisible()
+      const picture = await canvasImage(other)
+      await other.getByLabel('选择图片文件').setInputFiles({ ...picture, name: 'new.png' })
+      await other.getByRole('button', { name: '开始拼图' }).click()
+      await other.getByRole('button', { name: '覆盖并开始' }).click()
+      expect(await record(other)).toMatchObject({ name: 'new.png' })
+    }
+    await page.bringToFront()
+    const resume = page.getByRole('button', { name: '继续拼图' })
+    if (await resume.isVisible()) await resume.click()
+    await page.getByRole('button', { name: '整理碎片' }).click()
+    await expect(page.getByRole('status').filter({ hasText: '其他标签页已更新存档' })).toBeVisible()
+    await page.getByRole('button', { name: '重新读取存档' }).click()
+    await expect(page.getByRole('button', { name: '选择本机图片' })).toBeVisible()
+    if (action === 'delete') await expect(page.getByRole('region', { name: '最近一局' })).toBeHidden()
+    else await expect(page.getByRole('region', { name: '最近一局' })).toContainText('new.png')
+  })
+}
+
+test('retries a transaction failure after completing the game', async ({ page }) => {
+  await page.goto('/')
+  await start(page, 1, 2)
+  const game = await record(page)
+  await drag(page, game.pieces[0])
+  await record(page)
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function (value: unknown, key?: IDBValidKey) {
+      const request = put.call(this, value, key)
+      if (key === 'latest-revision') {
+        IDBObjectStore.prototype.put = put
+        this.transaction.abort()
+      }
+      return request
+    }
+  })
+  await drag(page, game.pieces[1])
+  await expect(page.getByRole('heading', { name: '拼图完成' })).toBeVisible()
+  await page.getByRole('button', { name: '重试保存' }).click()
+  expect(await record(page)).toMatchObject({ moves: 2 })
+  await page.reload()
+  await page.getByRole('button', { name: '继续游戏' }).click()
+  await expect(page.getByRole('heading', { name: '拼图完成' })).toBeVisible()
+})
+
+test('keeps button shortcuts and completes the board with the keyboard', async ({ page }) => {
+  await page.goto('/')
+  await start(page)
+  const game = await record(page)
+  const board = workspace(page)
+  const pause = page.getByRole('button', { name: '暂停', exact: true })
+  await pause.focus()
+  await board.hover()
+  await page.keyboard.press('Space')
+  await expect(page.getByRole('heading', { name: '拼图已暂停' })).toBeVisible()
+  await page.keyboard.press('Space')
+  await page.keyboard.press('Tab')
+  await expect(board).toBeFocused()
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Escape')
+  await expect(statValue(page, '移动次数')).toHaveText('0')
+
+  for (const piece of game.pieces) {
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Enter')
+    const step = Math.max(1, Math.floor(Math.min(piece.width, piece.height) * .15))
+    const x = Math.round((piece.targetX - Math.round(piece.x)) / step)
+    const y = Math.round((piece.targetY - Math.round(piece.y)) / step)
+    for (const [count, key] of [[x, x < 0 ? 'ArrowLeft' : 'ArrowRight'], [y, y < 0 ? 'ArrowUp' : 'ArrowDown']] as const) {
+      for (let i = Math.abs(count); i > 0; i -= i >= 5 ? 5 : 1) {
+        await page.keyboard.press(i >= 5 ? `Shift+${key}` : key)
+      }
+    }
+    await page.keyboard.press('Enter')
+  }
+  await expect(page.getByRole('heading', { name: '拼图完成' })).toBeVisible()
+  expect(await record(page)).toMatchObject({ moves: 4 })
+})
+
+test('keeps the canvas and zoom controls usable in short landscape and narrow portrait', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 375 })
+  await page.goto('/')
+  await start(page)
+  const zoom = page.getByRole('button', { name: '适应窗口' })
+  await expect(zoom).toBeInViewport({ ratio: 1 })
+  expect((await workspace(page).boundingBox())?.height).toBeGreaterThan(140)
+  await page.setViewportSize({ width: 320, height: 568 })
+  await expect(zoom).toBeInViewport({ ratio: 1 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+  await zoom.click()
+})
+
 test('organizes loose pieces and confirms replacing the picture without losing the old round early', async ({ page }) => {
   await page.goto('/')
   await start(page)
@@ -197,7 +374,7 @@ test('reports an undecodable saved Blob and can delete the damaged record', asyn
   await page.reload()
   await expect(page.getByRole('button', { name: '继续游戏' })).toBeVisible()
   await page.evaluate(data => new Promise<void>((resolve, reject) => {
-    const request = indexedDB.open('pic-to-puzzle', 1)
+    const request = indexedDB.open('pic-to-puzzle')
     request.onerror = () => reject(request.error)
     request.onsuccess = () => {
       const db = request.result

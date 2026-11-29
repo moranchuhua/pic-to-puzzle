@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "lint": "oxlint src",
     "typecheck": "tsc -b",
     "test": "vitest run src",
     "test:e2e": "npm run build && playwright test",
@@ -25,6 +26,7 @@
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^5.1.0",
     "@playwright/test": "1.61.0",
+    "oxlint": "^1.95.0",
     "typescript": "~5.9.3",
     "vite": "^7.2.0",
     "vitest": "^4.0.0"

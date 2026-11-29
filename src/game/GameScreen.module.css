@@ -39,7 +39,10 @@
   align-items: center;
   justify-content: center;
   flex-direction: column;
-  gap: 14px;
+  gap: 8px;
+  padding: 8px;
+  overflow: auto;
+  justify-content: safe center;
   background: #e8efffdf;
   text-align: center;
 }
@@ -103,4 +106,9 @@
   .gameInfo button { min-height: 36px; padding-inline: 8px; }
   .controls { padding: 4px 6px; }
   .status { gap: 5px; }
+}
+@media (max-height: 480px) {
+  .play { height: auto; min-height: calc(100dvh - var(--app-header-height)); grid-template-rows: auto minmax(140px, 1fr) auto; padding: 6px; gap: 6px; }
+  .gameInfo { padding: 4px 8px; gap: 4px 10px; }
+  .controls { padding: 4px 6px; }
 }

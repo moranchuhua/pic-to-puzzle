@@ -1,2 +1,16 @@
 .canvas { position: absolute; inset: 0; touch-action: none; overflow: hidden; }
 .canvas:focus-visible { outline-offset: -4px; }
+.keyboardHelp, .keyboardStatus { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.canvas:focus-visible .keyboardHelp {
+  inset: auto 6px 6px;
+  width: fit-content;
+  max-width: calc(100% - 12px);
+  height: auto;
+  padding: 4px 7px;
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: .75rem;
+  white-space: normal;
+  clip-path: none;
+  pointer-events: none;
+}

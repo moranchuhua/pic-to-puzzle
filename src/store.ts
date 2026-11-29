@@ -53,9 +53,9 @@ export const useGame = create<Session>((set, get) => ({
     }
   },
   pause: () => {
-    const { game, paused } = get()
+    const { game, paused, since } = get()
     if (game && !paused && !complete(game)) {
-      set({ game: { ...game, elapsed: currentElapsed(get()) }, paused: true, since: null })
+      set({ game: since === null ? game : { ...game, elapsed: currentElapsed({ game, since }) }, paused: true, since: null })
     }
   },
   resume: () => {

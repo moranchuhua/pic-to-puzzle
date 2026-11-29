@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { Component, lazy, Suspense, useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { complete } from '../game'
 import type { Game } from '../game'
 import type { SaveStatus } from '../persistence'
@@ -13,6 +14,13 @@ const Board = lazy(() => import('./Board'))
 const saveLabels: Record<SaveStatus, string> = {
   idle: '等待保存', pending: '等待保存', saving: '保存中', saved: '已保存',
   failed: '保存失败，请检查浏览器存储',
+  conflict: '其他标签页已更新存档，本页停止写入',
+}
+
+class BoardErrorBoundary extends Component<{ children: ReactNode; fallback: ReactNode }> {
+  state = { failed: false }
+  static getDerivedStateFromError() { return { failed: true } }
+  render() { return this.state.failed ? this.props.fallback : this.props.children }
 }
 
 type Props = {
@@ -27,6 +35,9 @@ type Props = {
   onPick: () => void
   onEditDifficulty: () => void
   onRestart: () => void
+  onRetrySave: () => void
+  reloading: boolean
+  onReload: () => void
 }
 
 function formatTime(ms: number) {
@@ -49,7 +60,7 @@ function Clock() {
 }
 
 export function GameScreen({ game, image, round, busy, status, offline, preview,
-  onPreviewChange, onPick, onEditDifficulty, onRestart }: Props) {
+  onPreviewChange, onPick, onEditDifficulty, onRestart, onRetrySave, reloading, onReload }: Props) {
   const paused = useGame(s => s.paused)
   const [drawerRound, setDrawerRound] = useState<number>()
   const drawer = drawerRound === round
@@ -58,9 +69,14 @@ export function GameScreen({ game, image, round, busy, status, offline, preview,
   const [outlines, setOutlines] = useState(true)
   const [zoom, setZoom] = useState(1)
   const tools = useRef<BoardTools>(null)
+  const resultHeading = useRef<HTMLHeadingElement>(null)
   const gameUrl = usePictureUrl(game.blob)
   const done = complete(game)
   const locked = game.pieces.filter(p => p.locked).length
+
+  useEffect(() => {
+    if (done) resultHeading.current?.focus({ preventScroll: true })
+  }, [done, round])
 
   function organize() {
     useGame.getState().organize()
@@ -121,7 +137,7 @@ export function GameScreen({ game, image, round, busy, status, offline, preview,
           {done ? <div className={styles.results}>
             <div className={styles.resultImage}>{gameUrl && <img src={gameUrl} alt="已完成的完整拼图" />}</div>
             <div>
-              <h1>拼图完成</h1>
+              <h1 ref={resultHeading} tabIndex={-1}>拼图完成</h1>
               <p>{game.pieces.length} 块 · {formatTime(game.elapsed)} · {game.moves} 次移动</p>
             </div>
             <div className={styles.resultActions}>
@@ -129,14 +145,18 @@ export function GameScreen({ game, image, round, busy, status, offline, preview,
               <button onClick={onEditDifficulty}>修改难度</button>
               <button className={ui.primary} onClick={onRestart}>再挑战一次</button>
             </div>
-          </div> : image && <Suspense fallback={<div className={styles.cover}>正在加载拼图工作区…</div>}>
+          </div> : image && <BoardErrorBoundary key={round} fallback={<div className={styles.cover}>
+            <h2 role="alert">无法加载拼图工作区</h2>
+            <button disabled={reloading} onClick={onReload}>重新加载应用</button>
+            <p>重新加载后，可从首页恢复已保存的进度。</p>
+          </div>}><Suspense fallback={<div className={styles.cover}>正在加载拼图工作区…</div>}>
             <Board key={round} game={game} image={image} paused={paused} guide={guide}
               opacity={opacity} outlines={outlines} tools={tools} onZoom={setZoom} />
             {paused && <div className={styles.cover}>
               <h2>拼图已暂停</h2>
               <button className={ui.primary} onClick={() => useGame.getState().resume()}>继续拼图</button>
             </div>}
-          </Suspense>}
+          </Suspense></BoardErrorBoundary>}
         </section>
         <aside className={styles.sidebar} aria-label="辅助工具">{toolPanel}</aside>
       </div>
@@ -148,7 +168,9 @@ export function GameScreen({ game, image, round, busy, status, offline, preview,
           <button disabled={paused || done} onClick={() => tools.current?.fit()}>适应窗口</button>
         </div>
         <div className={styles.status}>
-          <span role="status" className={status === 'failed' ? ui.error : undefined}>{saveLabels[status]}</span>
+          <span role="status" className={status === 'failed' || status === 'conflict' ? ui.error : undefined}>{saveLabels[status]}</span>
+          {status === 'failed' && <button onClick={onRetrySave} disabled={reloading}>重试保存</button>}
+          {status === 'conflict' && <button onClick={onReload} disabled={reloading}>重新读取存档</button>}
           {offline && <span role="status">{offline}</span>}
         </div>
       </footer>
