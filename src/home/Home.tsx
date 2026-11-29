@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import type { Game } from '../game'
+import type { Game } from '../game/rules'
 import ui from '../shared/Ui.module.css'
 import styles from './Home.module.css'
 

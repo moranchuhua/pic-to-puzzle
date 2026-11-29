@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { makePieces } from './game'
+import { makePieces } from './rules'
 import { scatter, shapesFor, trace } from './jigsaw'
 
 it('rebuilds complementary tabs with straight edges outside the curved connectors', () => {

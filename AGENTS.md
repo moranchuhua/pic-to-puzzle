@@ -9,17 +9,20 @@
 ```text
 src/
 ├── main.tsx             应用入口
-├── App.tsx              选图、开局、存档恢复和页面生命周期
+├── index.css            全局基础样式和主题变量
+├── app/
+│   └── App.tsx          选图、开局、存档恢复和页面生命周期
 ├── home/                首页
-├── game/                游戏界面与画布
+├── game/                游戏界面、画布、拼图规则和状态
+│   ├── rules.ts         网格、坐标变换和吸附
+│   ├── jigsaw.ts        碎片轮廓和散放
+│   └── store.ts         游戏状态和计时
+├── browser/
+│   ├── persistence.ts   存档校验、事务和保存队列
+│   ├── image.ts         图片校验、解码和缩放
+│   └── offline.ts       Service Worker 注册和离线缓存状态
 ├── shared/              跨界面复用的组件和 Hook
-├── game.ts              网格、坐标变换和吸附
-├── jigsaw.ts            碎片轮廓和散放
-├── store.ts             游戏状态和计时
-├── persistence.ts       存档校验、事务和保存队列
-├── image.ts             图片校验、解码和缩放
-├── assets/puzzles/      内置图片
-└── *.test.ts            与源码同目录的单元测试
+└── assets/puzzles/      内置图片
 tests/                   Playwright 端到端测试
 ```
 
@@ -28,7 +31,7 @@ tests/                   Playwright 端到端测试
 | 场景            | 应遵守的约定                                                                                                                                   |
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | 功能组件协作    | 通过类型化的 props 和回调通信。界面组件不得直接操作 IndexedDB。                                                                                |
-| 拼图规则        | `game.ts` 和 `jigsaw.ts` 不得依赖 React、Konva、Zustand 或 IndexedDB。复用现有网格校验、坐标变换和轮廓计算函数。                               |
+| 拼图规则        | `src/game/rules.ts` 和 `src/game/jigsaw.ts` 不得依赖 React、Konva、Zustand 或 IndexedDB。复用现有网格校验、坐标变换和轮廓计算函数。               |
 | 共享组件与 Hook | 跨界面复用的实现放在 `src/shared/`，例如 `Dialog` 和 `usePictureUrl`。通用组件和 Hook 不得反向依赖首页或游戏界面。单处使用的实现留在所属模块。 |
 | 内置图库        | 将 JPG、JPEG、PNG 或 WebP 放入 `src/assets/puzzles/`。Vite 在构建时发现资源，图库按文件名排序。                                                |
 
@@ -38,7 +41,7 @@ tests/                   Playwright 端到端测试
 
 | 对象                         | 规则                                                       | 示例                                      |
 | ---------------------------- | ---------------------------------------------------------- | ----------------------------------------- |
-| TS、TSX、CSS                 | 使用两个空格缩进。TS 和 TSX 使用单引号，语句末尾省略分号。 | `import type { Game } from './game'`      |
+| TS、TSX、CSS                 | 使用两个空格缩进。TS 和 TSX 使用单引号，语句末尾省略分号。 | `import type { Game } from './rules'`     |
 | React 组件及其类型           | 使用 PascalCase。组件样式与组件同目录。                    | `GameScreen.tsx`、`GameScreen.module.css` |
 | 函数、变量、CSS Modules 类名 | 使用 camelCase。自定义 Hook 以 `use` 开头。                | `usePictureUrl`                           |
 

@@ -29,13 +29,13 @@ npm run dev
 
 | 路径                                                                                                                                         | 职责                                                  |
 | -------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| [`src/main.tsx`](src/main.tsx)、[`src/App.tsx`](src/App.tsx)                                                                                 | 挂载应用，协调图片导入、开局、恢复和保存              |
+| [`src/main.tsx`](src/main.tsx)、[`src/app/App.tsx`](src/app/App.tsx)                                                                        | 挂载应用，协调图片导入、开局、恢复和保存              |
 | [`src/home/`](src/home/)、[`src/game/GameScreen.tsx`](src/game/GameScreen.tsx)、[`src/game/SettingsDialog.tsx`](src/game/SettingsDialog.tsx) | 首页、游戏页和难度设置                                |
-| [`src/image.ts`](src/image.ts)                                                                                                               | 读取图片文件头、解码、缩放和生成 PNG                  |
-| [`src/game.ts`](src/game.ts)、[`src/jigsaw.ts`](src/jigsaw.ts)                                                                               | 行列推荐、网格坐标、碎片轮廓、散放和吸附              |
-| [`src/game/Board.tsx`](src/game/Board.tsx)、[`src/store.ts`](src/store.ts)                                                                   | 画布交互、游戏状态与计时                              |
-| [`src/persistence.ts`](src/persistence.ts)                                                                                                   | 存档校验、版本兼容、写入队列和跨标签页冲突检测        |
-| [`src/offline.ts`](src/offline.ts)、[`vite.config.ts`](vite.config.ts)                                                                       | 注册 Service Worker，在构建时生成预缓存清单和 `sw.js` |
+| [`src/browser/image.ts`](src/browser/image.ts)                                                                                             | 读取图片文件头、解码、缩放和生成 PNG                  |
+| [`src/game/rules.ts`](src/game/rules.ts)、[`src/game/jigsaw.ts`](src/game/jigsaw.ts)                                                        | 行列推荐、网格坐标、碎片轮廓、散放和吸附              |
+| [`src/game/Board.tsx`](src/game/Board.tsx)、[`src/game/store.ts`](src/game/store.ts)                                                        | 画布交互、游戏状态与计时                              |
+| [`src/browser/persistence.ts`](src/browser/persistence.ts)                                                                                 | 存档校验、版本兼容、写入队列和跨标签页冲突检测        |
+| [`src/browser/offline.ts`](src/browser/offline.ts)、[`vite.config.ts`](vite.config.ts)                                                      | 注册 Service Worker，在构建时生成预缓存清单和 `sw.js` |
 
 碎片坐标以工作图像素为单位，缩放和平移只改变视图。相邻碎片以相反方向使用同一条贝塞尔曲线，绘制和命中检测共用轮廓。放下碎片时，若它距自身目标点不超过基础裁剪区域短边的 22%，就会吸附并锁定。
 

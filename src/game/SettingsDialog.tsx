@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
-import { presets, recommend, validGrid } from '../game'
-import type { Difficulty, Game, Grid, Picture } from '../game'
+import { presets, recommend, validGrid } from './rules'
+import type { Difficulty, Game, Grid, Picture } from './rules'
 import { Dialog } from '../shared/Dialog'
 import { usePictureUrl } from '../shared/usePictureUrl'
 import ui from '../shared/Ui.module.css'

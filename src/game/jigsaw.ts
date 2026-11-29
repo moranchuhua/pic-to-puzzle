@@ -1,5 +1,5 @@
-import { makePieces } from './game'
-import type { Grid, Piece, Point } from './game'
+import { makePieces } from './rules'
+import type { Grid, Piece, Point } from './rules'
 
 export type Bounds = { left: number; top: number; right: number; bottom: number }
 type Segment = { start: Point; end: Point; controls?: [Point, Point] }

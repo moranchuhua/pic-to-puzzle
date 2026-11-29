@@ -1,7 +1,7 @@
 import { Buffer } from 'node:buffer'
 import { expect, test as base } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
-import type { Game, Piece } from '../src/game'
+import type { Game, Piece } from '../src/game/rules'
 
 export { expect }
 

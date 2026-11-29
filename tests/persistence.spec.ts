@@ -1,4 +1,4 @@
-import { makePieces } from '../src/game'
+import { makePieces } from '../src/game/rules'
 import { canvasImage, drag, expect, record, start, statValue, test, workspace } from './game-test'
 
 test('recovers from a blocked database upgrade and restores the legacy save with one decode', async ({ page, context }) => {

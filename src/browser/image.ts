@@ -1,4 +1,4 @@
-import type { Picture } from './game'
+import type { Picture } from '../game/rules'
 
 const maxBytes = 60 * 1024 * 1024
 const maxSourcePixels = 40_000_000

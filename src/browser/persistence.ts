@@ -1,7 +1,7 @@
 import { openDB } from 'idb'
 import type { DBSchema } from 'idb'
-import { makePieces, validGrid } from './game'
-import type { Game } from './game'
+import { makePieces, validGrid } from '../game/rules'
+import type { Game } from '../game/rules'
 import { decode } from './image'
 
 interface PuzzleDB extends DBSchema {

@@ -1,6 +1,6 @@
 import { create } from 'zustand'
-import { complete, dropPiece, makePieces } from './game'
-import type { Difficulty, Game, Grid, Picture, Point } from './game'
+import { complete, dropPiece, makePieces } from './rules'
+import type { Difficulty, Game, Grid, Picture, Point } from './rules'
 import { scatter } from './jigsaw'
 
 type Session = {
