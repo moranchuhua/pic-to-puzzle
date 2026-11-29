@@ -333,7 +333,7 @@ function App() {
     </section>
   </>
 
-  return <div className={styles.app}>
+  return <div className={`${styles.app} ${game ? '' : styles.homePage}`}>
     <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
       hidden aria-label="选择图片文件"
       onChange={e => {
@@ -344,7 +344,7 @@ function App() {
     <header className={styles.top}>
       <div className={styles.brand}>
         <span className={styles.logo} aria-hidden="true"><i /></span>
-        <div><strong>拼图工坊</strong><small>PIC TO PUZZLE</small></div>
+        <strong>拼图工坊</strong>
       </div>
       {game && <button disabled={busy} onClick={pick}>更换图片</button>}
     </header>
@@ -354,8 +354,8 @@ function App() {
 
     {!game ? <main className={styles.home}>
       <section className={styles.intro}>
-        <h1>把喜欢的图片<br />拼成一幅拼图<span>。</span></h1>
-        <p>选一张照片，从几块开始，慢慢拼回完整画面。</p>
+        <h1>把图片变成拼图</h1>
+        <p>选一张喜欢的图片，从几块开始慢慢拼。</p>
       </section>
       <section className={styles.importCard} aria-label="图片导入">
         <div className={`${styles.dropzone} ${over ? styles.over : ''}`}
@@ -369,13 +369,11 @@ function App() {
             const file = e.dataTransfer.files[0]
             if (file) void importFile(file)
           }}>
-          <span className={styles.uploadIcon} aria-hidden="true">↑</span>
-          <h2>导入一张图片</h2>
-          <p>将图片拖到这里，或点击下方按钮</p>
+          <p>将图片拖到这里</p>
           <button className={styles.primary} disabled={busy} onClick={pick}>{busy ? '请稍候…' : '选择本机图片'}</button>
           <small>JPG、PNG、WebP · 最大 60 MiB</small>
         </div>
-        <p className={styles.private}>图片仅在本机处理，无需上传</p>
+        <p className={styles.private}>图片仅在本机处理</p>
       </section>
       {(saved || storageError) && <section className={styles.saveCard} aria-label="最近一局">
         <div><h2>最近一局</h2>
@@ -386,11 +384,9 @@ function App() {
           <button disabled={busy} onClick={askDelete}>删除存档</button>
           {saved && <button className={styles.primary} disabled={busy} onClick={() => void restore()}>继续游戏</button>}
         </div>
+        <p className={styles.saveNote}>清除浏览器站点数据会删除本地存档。</p>
       </section>}
-      <footer className={styles.homeFooter}>
-        <span>清除浏览器站点数据会删除本地存档。</span>
-        {offline && <span role="status">{offline}</span>}
-      </footer>
+      {offline && <p className={styles.homeStatus} role="status">{offline}</p>}
     </main> : <main className={styles.play}>
       <section className={styles.gameInfo} aria-label="游戏信息">
         <div className={styles.gridInfo}>

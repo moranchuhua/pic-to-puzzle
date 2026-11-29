@@ -1,4 +1,5 @@
 .app { min-height: 100dvh; }
+.homePage { background: #fafbfc; }
 .top {
   height: 69px;
   display: flex;
@@ -8,17 +9,16 @@
   background: #fbfcff;
   border-bottom: 1px solid var(--border);
 }
-.brand { display: flex; gap: 12px; align-items: center; }
-.brand strong, .brand small { display: block; }
-.brand strong { font-size: 1.06rem; letter-spacing: .08em; }
-.brand small { font-size: .68rem; font-weight: 800; color: var(--muted); letter-spacing: .16em; }
+.homePage .top { height: 56px; background: transparent; border-color: #e6eaf1; }
+.brand { display: flex; gap: 9px; align-items: center; }
+.brand strong { font-size: 1rem; }
 .logo {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 32px;
+  height: 32px;
   background: var(--accent);
-  border-radius: 11px;
+  border-radius: 9px;
 }
 .logo i {
   position: relative;
@@ -44,54 +44,42 @@
 .primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
 
 .home {
-  width: min(650px, calc(100% - 32px));
+  width: min(544px, calc(100% - 32px));
   margin: 0 auto;
-  padding-block: clamp(34px, 7vh, 82px) 30px;
+  padding-block: clamp(36px, 12svh, 132px) 32px;
 }
-.intro { text-align: center; margin-bottom: 29px; }
-.intro h1 { font-size: clamp(1.9rem, 5vw, 3.05rem); line-height: 1.23; letter-spacing: .035em; }
-.intro h1 span { color: var(--accent); }
-.intro p { margin-top: 14px; color: var(--muted); }
-.importCard, .saveCard {
-  padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: 19px;
-  background: var(--surface);
-  box-shadow: 0 6px 24px #162d4d12;
-}
+.intro { text-align: center; margin-bottom: 24px; }
+.intro h1 { font-size: clamp(1.875rem, 6vw, 2.625rem); line-height: 1.2; }
+.intro p { margin-top: 10px; color: var(--muted); font-size: .9375rem; }
 .dropzone {
-  min-height: 258px;
   display: grid;
   justify-items: center;
-  align-content: center;
-  gap: 8px;
-  padding: 22px 10px;
+  gap: 12px;
+  padding: 28px 16px;
   text-align: center;
   border: 1px dashed var(--tint-border);
   border-radius: 12px;
-  background: radial-gradient(#708bbd38 1px, transparent 1px) 0 0 / 16px 16px, var(--tint);
+  background: #f5f7fc;
 }
-.over { background-color: #d7e4ff; border-color: var(--accent); }
-.uploadIcon {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
+.over { background-color: var(--tint); border-color: var(--accent); }
+.dropzone p, .dropzone small, .private, .homeStatus, .saveCard p { color: var(--muted); }
+.dropzone button { min-height: 44px; padding-inline: 23px; }
+.private, .homeStatus { text-align: center; font-size: .8125rem; margin-top: 12px; }
+.saveCard {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 24px;
+  padding: 16px;
+  border: 1px solid #e6eaf1;
   border-radius: 12px;
-  border: 1px solid var(--border);
-  color: var(--accent);
-  background: #f7faff;
-  font-size: 1.5rem;
-  line-height: 1;
+  background: var(--surface);
 }
-.dropzone h2 { font-size: 1.25rem; }
-.dropzone p, .dropzone small, .private, .homeFooter, .saveCard p { color: var(--muted); }
-.dropzone button { margin-top: 4px; min-height: 43px; padding-inline: 23px; }
-.private { text-align: center; font-size: .875rem; padding-top: 12px; }
-.saveCard { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-top: 14px; }
 .saveCard h2 { font-size: 1rem; }
 .saveCard p { font-size: .875rem; overflow-wrap: anywhere; }
-.homeFooter { display: flex; flex-wrap: wrap; gap: 7px 16px; justify-content: space-between; padding: 15px 3px 0; font-size: .8125rem; }
+.saveCard .saveNote { flex-basis: 100%; font-size: .8125rem; }
 .banner { padding: 8px 16px; color: #862b20; background: #fae9e1; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .banner button { min-height: 32px; }
 .error { color: #8e2a21 !important; }
@@ -238,6 +226,8 @@
 }
 @media (max-width: 650px) {
   .top { height: 58px; }
+  .homePage .top { height: 52px; }
+  .home { padding-top: 40px; }
   .play { height: calc(100dvh - 58px); padding: 7px; gap: 6px; }
   .gameInfo { padding: 7px; gap: 7px; }
   .stats { order: 3; width: 100%; justify-content: space-around; gap: 4px; }

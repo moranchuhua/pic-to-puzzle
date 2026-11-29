@@ -477,7 +477,7 @@ test('first offline canvas load works after caching under a subdirectory with Va
   expect(cachedUrls.some(url => /\/workshop\/assets\/Board-.*\.js$/.test(url))).toBe(true)
   await context.setOffline(true)
   await page.reload()
-  await expect(page.getByRole('heading', { name: '导入一张图片' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '把图片变成拼图' })).toBeVisible()
   await start(page)
   expect(modules).toHaveLength(1)
   expect(await page.evaluate(async () => {
