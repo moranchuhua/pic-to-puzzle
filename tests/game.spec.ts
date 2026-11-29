@@ -6,6 +6,8 @@ import type { Game, Piece } from '../src/game'
 
 const workspace = (page: Page) => page.getByTestId('puzzle-canvas')
 const savedLabel = (page: Page) => page.getByRole('status').filter({ hasText: /^已保存$/ })
+const statValue = (page: Page, label: string) =>
+  page.getByRole('region', { name: '游戏信息' }).getByText(label, { exact: true }).locator('..').getByRole('definition')
 const pageErrors = new WeakMap<Page, string[]>()
 test.beforeEach(({ page }) => {
   const errors: string[] = []
@@ -226,14 +228,14 @@ test('uses the real hit outline, counts drags, snaps and completes the puzzle', 
   await page.mouse.down()
   await page.mouse.move(notch.x + 20, notch.y + 3, { steps: 5 })
   await page.mouse.up()
-  await expect(page.getByText('移动次数', { exact: true }).locator('..')).toHaveText('移动次数0')
+  await expect(statValue(page, '移动次数')).toHaveText('0')
   await page.getByRole('button', { name: '适应窗口' }).click()
   const center = await screen(page, pieces[0])
   await page.mouse.click(center.x, center.y)
   expect((await record(page)).started).toBe(false)
   for (const [i, p] of pieces.entries()) {
     await drag(page, p)
-    await expect(page.getByText('已归位', { exact: true }).locator('..')).toHaveText(`已归位${i + 1} / 4`)
+    await expect(statValue(page, '已归位')).toHaveText(`${i + 1} / 4`)
   }
   await expect(page.getByRole('heading', { name: '拼图完成' })).toBeVisible()
   await expect(page.getByText(/4 块 · \d\d:\d\d · 4 次移动/)).toBeVisible()
@@ -241,7 +243,7 @@ test('uses the real hit outline, counts drags, snaps and completes the puzzle', 
   expect((await record(page)).pieces.every(p => p.locked)).toBe(true)
   await page.screenshot({ path: info.outputPath('complete.png') })
   await page.getByRole('button', { name: '再挑战一次' }).click()
-  await expect(page.getByText('移动次数', { exact: true }).locator('..')).toHaveText('移动次数0')
+  await expect(statValue(page, '移动次数')).toHaveText('0')
 })
 
 test('pauses after backgrounding and restores the saved board in pause', async ({ page }) => {
@@ -257,7 +259,7 @@ test('pauses after backgrounding and restores the saved board in pause', async (
   await page.reload()
   await page.getByRole('button', { name: '继续游戏' }).click()
   await expect(page.getByRole('heading', { name: '拼图已暂停' })).toBeVisible()
-  await expect(page.getByText('已归位', { exact: true }).locator('..')).toHaveText('已归位1 / 4')
+  await expect(statValue(page, '已归位')).toHaveText('1 / 4')
   await expect(page.getByTestId('elapsed')).toHaveText(elapsed!)
   await page.getByRole('button', { name: '继续拼图' }).click()
   await expect(page.getByRole('heading', { name: '拼图已暂停' })).toBeHidden()
@@ -277,7 +279,7 @@ test('difficulty cancellation and declined overwrite keep progress, then the new
   await page.goto('/')
   await start(page)
   await drag(page, (await record(page)).pieces[0])
-  await expect(page.getByText('已归位', { exact: true }).locator('..')).toHaveText('已归位1 / 4')
+  await expect(statValue(page, '已归位')).toHaveText('1 / 4')
   await page.getByRole('button', { name: '修改难度' }).click()
   const settings = page.getByRole('dialog', { name: '修改难度' })
   await expect(settings.getByRole('radio', { name: /自定义/ })).toBeChecked()
@@ -294,12 +296,12 @@ test('difficulty cancellation and declined overwrite keep progress, then the new
   await expect(settings.getByRole('textbox', { name: '列数' })).toHaveValue('3')
   await settings.getByRole('button', { name: '应用难度' }).click()
   await confirmation.getByRole('button', { name: '确认应用' }).click()
-  await expect(page.getByText('已归位', { exact: true }).locator('..')).toHaveText('已归位0 / 6')
+  await expect(statValue(page, '已归位')).toHaveText('0 / 6')
   await expect(page.getByTestId('elapsed')).toHaveText('00:00')
   expect(await record(page)).toMatchObject({ cols: 3, rows: 2, moves: 0, started: false })
   await page.reload()
   await page.getByRole('button', { name: '继续游戏' }).click()
-  await expect(page.getByText('已归位', { exact: true }).locator('..')).toHaveText('已归位0 / 6')
+  await expect(statValue(page, '已归位')).toHaveText('0 / 6')
   await expect(page.getByRole('heading', { name: '拼图已暂停' })).toBeVisible()
 })
 
@@ -408,7 +410,7 @@ test.describe('tablet', () => {
     await page.getByRole('button', { name: '适应窗口' }).tap()
     const { pieces } = await record(page)
     await swipe(await screen(page, pieces[0]), await screen(page, pieces[0], true))
-    await expect(page.getByText('已归位', { exact: true }).locator('..')).toHaveText('已归位1 / 4')
+    await expect(statValue(page, '已归位')).toHaveText('1 / 4')
   })
 })
 
@@ -457,7 +459,7 @@ test('400 pieces move with real drawing isolated to the active layer', async ({ 
   expect(after.draws[2] - before.draws[2]).toBeGreaterThan(5)
   expect(after.draws[2] - before.draws[2]).toBe(after.clears[2] - before.clears[2])
   await page.mouse.up()
-  await expect(page.getByText('已归位', { exact: true }).locator('..')).toHaveText('已归位1 / 400')
+  await expect(statValue(page, '已归位')).toHaveText('1 / 400')
 })
 
 test('first offline canvas load works after caching under a subdirectory with Vary', async ({ page, context }) => {
