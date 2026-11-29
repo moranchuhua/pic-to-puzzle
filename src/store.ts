@@ -17,10 +17,12 @@ type Session = {
   resume: () => void
 }
 
+// 返回累计用时（毫秒），包含尚未结算的当前计时段。now 可由测试传入。
 export function currentElapsed({ game, since }: Pick<Session, 'game' | 'since'>, now = performance.now()) {
   return (game?.elapsed ?? 0) + (since === null ? 0 : Math.max(0, now - since))
 }
 
+// 当前局状态与计时规则。画布在移动过程中只更新节点，落下时再提交位置。
 export const useGame = create<Session>((set, get) => ({
   game: null, paused: false, since: null,
   start: ({ blob, name, width, height }, { rows, cols }, difficulty) => {
@@ -33,6 +35,7 @@ export const useGame = create<Session>((set, get) => ({
   beginDrag: id => {
     const { game, paused } = get()
     if (!game || paused || !game.pieces[id] || game.pieces[id].locked) return false
+    // 第一次成功拿起碎片才开始计时，选图和查看棋盘的时间不计入。
     if (!game.started) set({ game: { ...game, started: true }, since: performance.now() })
     return true
   },

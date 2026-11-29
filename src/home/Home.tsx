@@ -17,6 +17,7 @@ type Props = {
 
 export function Home({ busy, saved, storageError, offline, onPick, onOpenBuiltin, onImport, onRestore, onDelete }: Props) {
   const [over, setOver] = useState(false)
+  // 指针经过拖放区的子元素时也会触发进入和离开事件，按层级计数可避免高亮闪烁。
   const dragDepth = useRef(0)
 
   return <main className={styles.home}>

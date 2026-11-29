@@ -42,6 +42,7 @@
   gap: 8px;
   padding: 8px;
   overflow: auto;
+  /* 矮窗口下从起点排列溢出的内容，保留滚动到提示顶部的能力。 */
   justify-content: safe center;
   background: #e8efffdf;
   text-align: center;

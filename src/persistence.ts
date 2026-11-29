@@ -24,6 +24,7 @@ function db() {
         reject(new StorageBlocked('请关闭使用旧版拼图工坊的标签页，再重新加载应用。'))
       },
       blocking() {
+        // 当前连接会挡住其他标签页升级。关闭并清除缓存，后续访问时重新连接。
         void opening.then(instance => instance.close())
         if (!blocked) database = undefined
       },
@@ -49,6 +50,7 @@ const integer = (value: unknown): value is number =>
 const number = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value)
 
+// 校验存档结构和游戏约束。图片能否解码及实际尺寸由 load 另行验证。
 export function validSave(value: unknown): value is Game {
   if (!object(value) || value.version !== 1 || !(value.blob instanceof Blob) ||
     value.blob.type !== 'image/png' || value.blob.size === 0 ||
@@ -87,10 +89,12 @@ export class SaveConflict extends Error {}
 export class InvalidSave extends Error {}
 export class StorageBlocked extends Error {}
 
+// 旧版存档没有修订号，按 0 处理。没有存档也没有修订号时，从 -1 开始。
 function savedRevision(revision: Game | number | undefined, hasGame: boolean) {
   return typeof revision === 'number' ? revision : hasGame ? 0 : -1
 }
 
+// 每个会话跟踪自己读到的修订号，写入和删除都在同一事务内比较并更新修订号。
 export function saveSession() {
   let expected = -1
 
@@ -119,6 +123,7 @@ export function saveSession() {
     async load() {
       const tx = (await db()).transaction('games')
       const [value, revision] = await Promise.all([tx.store.get(key), tx.store.get(revisionKey), tx.done])
+      // 校验前记下修订号，损坏的存档也能按同样的并发规则删除。
       expected = savedRevision(revision, value !== undefined)
       if (value === undefined) return null
       if (!validSave(value)) throw new InvalidSave('本地存档已损坏或版本不兼容。')
@@ -158,6 +163,7 @@ export function saveQueue(status: (value: SaveStatus) => void, write: (game: Gam
       () => { if (!conflicted && revision === order) status('saved') },
       error => {
         if (error instanceof SaveConflict) {
+          // 当前页的快照已过期，停止后续写入，直到重新加载页面并读取最新存档。
           conflicted = true
           clearTimeout(timer)
           pending = undefined

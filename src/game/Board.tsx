@@ -12,6 +12,7 @@ Konva.pixelRatio = Math.min(2, window.devicePixelRatio || 1)
 
 const boardFill = '#f5f8ff'
 
+// 提供给工作区外部按钮的视图操作。factor 是相对当前比例的缩放倍率。
 export type BoardTools = { fit(): void; zoom(factor: number): void }
 type Props = {
   game: Game; image: HTMLImageElement; paused: boolean
@@ -177,6 +178,7 @@ function Board({ game, image, paused, guide, opacity, outlines, tools, onZoom }:
     if (e.key === 'Escape') { clearKeyboard(); setKeyboardStatus('已取消选择'); return }
     if (e.key === 'Enter' && e.repeat) return
 
+    // 拿起后方向键移动节点，按 Enter 提交落点。未拿起时方向键在未归位碎片间循环选择。
     if (drag && piece) {
       if (direction) {
         const step = Math.max(1, Math.floor(Math.min(piece.width, piece.height) * .15)) * (e.shiftKey ? 5 : 1)
@@ -293,6 +295,7 @@ function Board({ game, image, paused, guide, opacity, outlines, tools, onZoom }:
       clearKeyboard()
       cancelDrag()
     }
+    // 已归位的碎片置于底部，避免挡住仍可拖动的碎片。
     const ordered = [...pieces].sort((a, b) => Number(b.locked) - Number(a.locked) || a.z - b.z)
     for (const [index, p] of ordered.entries()) {
       const node = nodes.current[p.id]

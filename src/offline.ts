@@ -1,3 +1,4 @@
+// 生产环境注册离线 Worker，通过 report 通知缓存状态。返回的清理函数负责移除监听器。
 export function watchOffline(report: (text: string) => void) {
   if (!import.meta.env.PROD) return
   if (!('serviceWorker' in navigator)) {

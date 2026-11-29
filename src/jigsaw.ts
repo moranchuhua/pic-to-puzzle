@@ -32,6 +32,7 @@ export function edge(start: Point, end: Point, depth: number, reverse = false): 
   })) : segments
 }
 
+// 按碎片 ID 返回局部轮廓和包围盒，供裁切、命中检测和摆放共用。
 export function shapesFor(width: number, height: number, grid: Grid) {
   const pieces = makePieces(width, height, grid)
   return pieces.map(p => {
@@ -71,6 +72,7 @@ export function trace(ctx: Trace, segments: Segment[]) {
   ctx.closePath()
 }
 
+// 只将未归位碎片散放到底板外围，保留已归位碎片。测试可传入固定的随机数来源。
 export function scatter(pieces: Piece[], width: number, height: number, grid: Grid, random = Math.random) {
   const shapes = shapesFor(width, height, grid)
   const loose = pieces.filter(p => !p.locked)

@@ -11,6 +11,7 @@ function offline(): Plugin {
     enforce: 'post',
     generateBundle(_options, bundle) {
       const files = Object.keys(bundle).sort()
+      // 文件名与内容共同参与版本计算，资源内容变动时使用新的离线缓存。
       const hash = createHash('sha256')
       for (const file of files) {
         const entry = bundle[file]

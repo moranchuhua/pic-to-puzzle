@@ -26,6 +26,7 @@ const savedLabel = (page: Page) => page.getByRole('status').filter({ hasText: /^
 export const statValue = (page: Page, label: string) =>
   page.getByRole('region', { name: '游戏信息' }).getByText(label, { exact: true }).locator('..').getByRole('definition')
 
+// 由浏览器生成可直接传给文件选择器的图片，测试可指定原图尺寸和编码格式。
 export async function canvasImage(page: Page, width = 361, height = 241, format = 'png') {
   const mimeType = 'image/' + format
   const encoded = await page.evaluate(({ width, height, mimeType }) => {
@@ -78,6 +79,7 @@ export async function start(page: Page, rows = 2, cols = 2) {
   await expect(savedLabel(page)).toBeVisible()
 }
 
+// 等保存完成后读取 IndexedDB 中的快照，便于核对真正可恢复的进度。
 export async function record(page: Page): Promise<Game> {
   await expect(savedLabel(page)).toBeVisible()
   return page.evaluate(async () => {
@@ -98,6 +100,7 @@ export async function record(page: Page): Promise<Game> {
   })
 }
 
+// 返回浏览器视口坐标。target 选择当前或归位位置，dx、dy 是相对碎片左上角的偏移。
 export async function screen(page: Page, piece: Piece, target = false, dx = piece.width / 2, dy = piece.height / 2) {
   return workspace(page).evaluate((element, { piece, target, dx, dy }) => {
     const box = element.getBoundingClientRect()

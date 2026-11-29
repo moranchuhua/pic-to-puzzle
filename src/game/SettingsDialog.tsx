@@ -15,9 +15,11 @@ type Props = {
   start: (grid: Grid, difficulty: Difficulty) => void
 }
 
+// edit 模式沿用当前局的难度。提交回调接收已验证的行列数和难度选项。
 export function SettingsDialog({ picture, edit, current, storageLoading, cancel, start }: Props) {
   const [choice, setChoice] = useState<Difficulty>(edit && current ? current.difficulty : 2)
   const recommendations = useMemo(() => presets.map(p => recommend(p.size, picture.width, picture.height)), [picture])
+  // 保留输入原文，允许用户暂时清空字段，并在提交前拒绝空值和科学计数法等写法。
   const [draft, setDraft] = useState<{ rows: string; cols: string }>()
   const initial = edit && current ? current : recommendations[2]
   const { rows, cols } = draft ?? { rows: String(initial.rows), cols: String(initial.cols) }

@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import styles from './BuiltinPictures.module.css'
 
+// 构建时发现内置图，并输出为独立资源，方便 Service Worker 按文件预缓存。
 const assets = import.meta.glob<string>('../assets/puzzles/*.{[jJ][pP][gG],[jJ][pP][eE][gG],[pP][nN][gG],[wW][eE][bB][pP]}', {
   eager: true,
   import: 'default',

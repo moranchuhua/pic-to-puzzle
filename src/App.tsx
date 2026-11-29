@@ -18,6 +18,7 @@ import styles from './App.module.css'
 type Settings = { picture: Picture; image: HTMLImageElement; edit: boolean; resume: boolean; hidden: number }
 type Confirm = { label: string; text: string; action: () => void | Promise<void> }
 
+// 协调选图、开局和存档。拼图进度由 Zustand 管理，弹窗状态留在应用层。
 function App() {
   const game = useGame(s => s.game)
   const [storage] = useState(saveSession)
@@ -43,6 +44,7 @@ function App() {
 
   useEffect(() => {
     let cancelled = false
+    // 开发模式下 Strict Mode 会重跑 effect，复用仍在进行的读取，避免重复解码存档图片。
     initialSave.current ??= storage.load()
     void initialSave.current.then(save => {
       if (!cancelled) setSaved(save)
@@ -117,9 +119,11 @@ function App() {
     setError('')
     setBusy(true)
     try {
+      // 两种来源共用导入校验和工作图格式。成功后只打开设置，确认开局时才替换当前局。
       const file = source instanceof File ? source : await fetchPicture(source.url, source.name)
       const picture = await importPicture(file)
       const decoded = await decode(picture.blob)
+      // 处理图片期间若切到过后台，先保留暂停状态，避免取消设置时自动继续。
       if (visibility !== hiddenCount.current || document.hidden) useGame.getState().pause()
       openSettings(picture, decoded, false)
     } catch (reason) {
@@ -135,12 +139,14 @@ function App() {
     setStorageError('')
     setSaved(null)
     setImage(decoded)
+    // 同一张图也能重新开局，用局次标识重建画布和错误边界。
     setRound(n => n + 1)
     useGame.getState().start(picture, grid, difficulty)
     if (document.hidden) useGame.getState().pause()
   }
 
   function overwrite(label: string, action: Confirm['action']) {
+    // 首页也可能有未恢复的存档，等读取完成后才能判断是否需要确认覆盖。
     if (loadingSave) return
     const current = game ?? saved?.game
     if (current && !complete(current)) setConfirm({ label, action,

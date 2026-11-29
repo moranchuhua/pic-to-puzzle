@@ -17,6 +17,7 @@ const saveLabels: Record<SaveStatus, string> = {
   conflict: '其他标签页已更新存档，本页停止写入',
 }
 
+// 画布模块或渲染失败时，只替换工作区，保留外部控件和重新加载入口。
 class BoardErrorBoundary extends Component<{ children: ReactNode; fallback: ReactNode }> {
   state = { failed: false }
   static getDerivedStateFromError() { return { failed: true } }

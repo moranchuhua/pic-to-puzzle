@@ -10,6 +10,7 @@ const types: Record<string, string> = {
   '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp',
 }
 
+// 用同一份构建产物测试根路径和子目录部署。返回清理函数供 Playwright 关闭服务器。
 export default async function serve() {
   const server = createServer(async (request, response) => {
     try {

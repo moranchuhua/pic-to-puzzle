@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 import styles from './Ui.module.css'
 
+// close 处理 Esc 取消。未提供时，由内容中的按钮显式关闭弹窗。
 export function Dialog({ title, children, close, className = '' }: {
   title: string; children: ReactNode; close?: () => void; className?: string
 }) {

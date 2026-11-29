@@ -41,6 +41,7 @@ function webpDimensions(bytes: Uint8Array, fileSize: number) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   const length = view.getUint32(16, true)
   if (20 + length > fileSize || 12 + length > view.getUint32(4, true)) throw new Error(unreadable)
+  // 扩展头和无损头保存的是尺寸减一，有损帧直接保存像素尺寸。
   const chunk = tag(bytes, 12)
   if (chunk === 'VP8X' && length >= 10 && bytes.length >= 30) {
     const read24 = (offset: number) => view.getUint16(offset, true) + bytes[offset + 2] * 65536
@@ -64,6 +65,7 @@ function pngDimensions(bytes: Uint8Array) {
   return { width: view.getUint32(16), height: view.getUint32(20) }
 }
 
+// 返回已解码的图像供画布使用。无论成功或失败，都释放临时对象 URL。
 export async function decode(blob: Blob): Promise<HTMLImageElement> {
   const url = URL.createObjectURL(blob)
   try {
@@ -76,6 +78,7 @@ export async function decode(blob: Blob): Promise<HTMLImageElement> {
   }
 }
 
+// 将内置资源包装成 File，name 是难度弹窗和存档使用的显示名称。
 export async function fetchPicture(url: string, name: string): Promise<File> {
   try {
     const response = await fetch(url)
@@ -86,6 +89,7 @@ export async function fetchPicture(url: string, name: string): Promise<File> {
   throw new Error('无法加载内置图片，请重试。')
 }
 
+// 解码前检查文件体积和原图像素数，最终返回画布与存档共用的 PNG 工作图。
 export async function importPicture(file: File): Promise<Picture> {
   if (file.size > maxBytes) throw new Error('图片超过 60 MiB，请选择较小的文件。')
   // 先检查文件签名，再用浏览器解码确认图片完整。扩展名和文件声明的 MIME 类型都可能不准确。
