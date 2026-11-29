@@ -35,10 +35,14 @@ Playwright 会在 `127.0.0.1:4173` 启动测试服务器，截图和失败追踪
 
 | 文件 | 职责 |
 | --- | --- |
-| `src/App.tsx`、`src/App.module.css` | 导入、难度、游戏界面、结算和辅助工具 |
+| `src/App.tsx`、`src/App.module.css` | 应用页眉、页面切换、图片导入、存档和开局流程 |
+| `src/home/` | 首页、图片拖拽区和最近一局入口 |
+| `src/game/GameScreen.tsx`、`src/game/GameScreen.module.css` | 游戏界面、辅助工具和结算 |
+| `src/game/SettingsDialog.tsx`、`src/game/SettingsDialog.module.css` | 难度选择和自定义行列 |
 | `src/image.ts` | 格式检测、解码、等比缩放和 PNG 编码 |
 | `src/game.ts`、`src/jigsaw.ts` | 行列推荐、整数网格、共享曲线、散放与吸附 |
-| `src/Board.tsx` | 按需加载的 Konva 画布、分层绘制和视图操作 |
+| `src/game/Board.tsx`、`src/game/Board.module.css` | 按需加载的 Konva 画布、分层绘制和视图操作 |
+| `src/shared/` | 共用弹窗、界面样式和图片 URL 管理 |
 | `src/store.ts`、`src/persistence.ts` | Zustand 游戏状态、计时和 IndexedDB 存档 |
 | `src/offline.ts`、`vite.config.ts` | Service Worker 注册和构建时预缓存清单 |
 | `src/*.test.ts`、`tests/game.spec.ts` | 算法、存档与浏览器流程测试 |

@@ -2,11 +2,11 @@ import { memo, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState }
 import type { Ref } from 'react'
 import Konva from 'konva/lib/Core'
 import { Stage, Layer } from 'react-konva/lib/ReactKonvaCore.js'
-import { toWorld } from './game'
-import type { Game, Point, View } from './game'
-import { shapesFor, trace } from './jigsaw'
-import { useGame } from './store'
-import styles from './App.module.css'
+import { toWorld } from '../game'
+import type { Game, Point, View } from '../game'
+import { shapesFor, trace } from '../jigsaw'
+import { useGame } from '../store'
+import styles from './Board.module.css'
 
 Konva.pixelRatio = Math.min(2, window.devicePixelRatio || 1)
 

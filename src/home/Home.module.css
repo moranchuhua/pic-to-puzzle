@@ -1,0 +1,41 @@
+.home {
+  width: min(544px, calc(100% - 32px));
+  margin: 0 auto;
+  padding-block: clamp(36px, 12svh, 132px) 32px;
+}
+.intro { text-align: center; margin-bottom: 24px; }
+.intro h1 { font-size: clamp(1.875rem, 6vw, 2.625rem); line-height: 1.2; }
+.intro p { margin-top: 10px; color: var(--muted); font-size: .9375rem; }
+.dropzone {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 28px 16px;
+  text-align: center;
+  border: 1px dashed var(--tint-border);
+  border-radius: 12px;
+  background: #f5f7fc;
+}
+.over { background-color: var(--tint); border-color: var(--accent); }
+.dropzone p, .dropzone small, .private, .homeStatus, .saveCard p { color: var(--muted); }
+.dropzone button { min-height: 44px; padding-inline: 23px; }
+.private, .homeStatus { text-align: center; font-size: .8125rem; margin-top: 12px; }
+.saveCard {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 24px;
+  padding: 16px;
+  border: 1px solid #e6eaf1;
+  border-radius: 12px;
+  background: var(--surface);
+}
+.saveCard h2 { font-size: 1rem; }
+.saveCard p { font-size: .875rem; overflow-wrap: anywhere; }
+.saveCard .saveNote { flex-basis: 100%; font-size: .8125rem; }
+
+@media (max-width: 650px) {
+  .home { padding-top: 40px; }
+}

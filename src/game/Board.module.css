@@ -1,0 +1,2 @@
+.canvas { position: absolute; inset: 0; touch-action: none; overflow: hidden; }
+.canvas:focus-visible { outline-offset: -4px; }

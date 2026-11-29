@@ -1,0 +1,20 @@
+.primary { background: var(--accent); border-color: var(--accent); color: white; }
+.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+
+.error { color: #8e2a21 !important; }
+
+:where(.dialog) {
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 17px;
+  padding: 20px;
+  width: min(440px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  box-shadow: 0 20px 90px #162d4d40;
+}
+.dialog::backdrop { background: #162d4d70; }
+.dialogHeader h2 { font-size: 1.2rem; }
+.dialogHeader p { color: var(--muted); margin-top: 6px; }
+.dialogHeader + .actions { margin-top: 16px; }
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
