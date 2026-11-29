@@ -163,7 +163,14 @@ test('organizes loose pieces and confirms replacing the picture without losing t
   const after = await record(page)
   expect(after.moves).toBe(1)
   expect(after.pieces[0]).toEqual(before.pieces[0])
-  for (const p of after.pieces.slice(1)) expect(p.x < 0 || p.x > after.width).toBe(true)
+  const looseSides = after.pieces.slice(1).map(p => {
+    if (p.x + p.width < 0) return 'left'
+    if (p.x > after.width) return 'right'
+    if (p.y + p.height < 0) return 'top'
+    if (p.y > after.height) return 'bottom'
+    throw new Error('Organized piece is still inside the board')
+  })
+  expect(new Set(looseSides).size).toBe(3)
   const input = page.getByLabel('选择图片文件')
   await input.setInputFiles(await canvasImage(page, 97, 83, 'jpeg'))
   const settings = page.getByRole('dialog', { name: '设置拼图' })

@@ -81,17 +81,46 @@ export function scatter(pieces: Piece[], width: number, height: number, grid: Gr
   const spacing = Math.max(4, Math.min(width / grid.cols, height / grid.rows) * .18)
   const cellWidth = Math.max(...shapes.map(s => s.bounds.right - s.bounds.left)) + spacing
   const cellHeight = Math.max(...shapes.map(s => s.bounds.bottom - s.bounds.top)) + spacing
-  // 两侧交替填充，按列向外排。用包围盒偏移对齐每块碎片的实际轮廓。
-  const rows = Math.max(1, Math.min(Math.ceil(loose.length / 2), Math.round(Math.max(height / cellHeight,
-    Math.sqrt(loose.length * cellWidth / cellHeight / 3)))))
-  const positions = new Map(loose.map((p, index) => {
-    const side = index % 2
-    const column = Math.floor(index / 2 / rows)
-    const row = Math.floor(index / 2) % rows
-    const box = shapes[p.id].bounds
-    const left = side ? width + spacing + column * cellWidth : -spacing - (column + 1) * cellWidth
-    return [p.id, { x: left - box.left + spacing / 2,
-      y: (height - rows * cellHeight) / 2 + row * cellHeight - box.top + spacing / 2 }]
-  }))
+  const positions = new Map<number, Point>()
+  let innerWidth = Math.max(width + 2 * spacing, cellWidth)
+  let innerHeight = Math.max(height + 2 * spacing, cellHeight)
+  let placed = 0
+  // 每圈由四条互不重叠的带状区域组成，四角留给横向区域，避免相邻边争用同一位置。
+  while (placed < loose.length) {
+    const left = (width - innerWidth) / 2
+    const top = (height - innerHeight) / 2
+    const outerWidth = innerWidth + 2 * cellWidth
+    const sideSlots = Math.floor(innerHeight / cellHeight)
+    const horizontalSlots = Math.floor(outerWidth / cellWidth)
+    const sides = [
+      { x: left - cellWidth / 2, y: top, dx: 0, dy: innerHeight, slots: sideSlots, count: 0 },
+      { x: left + innerWidth + cellWidth / 2, y: top, dx: 0, dy: innerHeight, slots: sideSlots, count: 0 },
+      { x: left - cellWidth, y: top - cellHeight / 2, dx: outerWidth, dy: 0, slots: horizontalSlots, count: 0 },
+      { x: left - cellWidth, y: top + innerHeight + cellHeight / 2, dx: outerWidth, dy: 0, slots: horizontalSlots, count: 0 },
+    ]
+    // 先轮流分给四边，再按各边实际分到的数量等距铺开，即使最外圈未填满也能铺得均匀。
+    let remaining = loose.length - placed
+    for (let slot = 0; slot < Math.max(sideSlots, horizontalSlots) && remaining > 0; slot++) {
+      for (const side of sides) {
+        if (slot < side.slots && remaining > 0) {
+          side.count++
+          remaining--
+        }
+      }
+    }
+    for (const { x, y, dx, dy, count } of sides) {
+      for (let index = 0; index < count; index++) {
+        const { id } = loose[placed++]
+        const box = shapes[id].bounds
+        const fraction = (index + .5) / count
+        positions.set(id, {
+          x: x + dx * fraction - (box.left + box.right) / 2,
+          y: y + dy * fraction - (box.top + box.bottom) / 2,
+        })
+      }
+    }
+    innerWidth = outerWidth
+    innerHeight += 2 * cellHeight
+  }
   return pieces.map(p => p.locked ? p : { ...p, ...positions.get(p.id) })
 }

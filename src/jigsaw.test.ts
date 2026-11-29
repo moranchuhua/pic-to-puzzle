@@ -50,28 +50,34 @@ it('rebuilds complementary tabs with straight edges outside the curved connector
   expect(closed).toBe(true)
 })
 
-it('organizes 400 pieces with clearance for protrusions and preserves locked pieces', () => {
-  const grid = { rows: 20, cols: 20 }
-  const width = 297, height = 163
-  const pieces = makePieces(width, height, grid)
-  pieces[0].locked = true
-  const arranged = scatter(pieces, width, height, grid, () => .3)
-  expect(arranged[0]).toBe(pieces[0])
-  const shapes = shapesFor(width, height, grid)
-  const bounds = arranged.slice(1).map(p => {
-    const b = shapes[p.id].bounds
-    return { left: p.x + b.left, right: p.x + b.right, top: p.y + b.top, bottom: p.y + b.bottom }
-  })
-  expect(shapes.some(s => s.bounds.left < 0)).toBe(true)
-  let minClearance = Infinity
-  for (const [i, a] of bounds.entries()) {
-    expect(a.right < 0 || a.left > width).toBe(true)
-    for (let j = i + 1; j < bounds.length; j++) {
-      const b = bounds[j]
-      minClearance = Math.min(minClearance, Math.max(
-        b.left - a.right, a.left - b.right, b.top - a.bottom, a.top - b.bottom,
-      ))
+it.each([{ rows: 2, cols: 2 }, { rows: 20, cols: 20 }])(
+  'scatters a $rows × $cols grid around all four sides with clearance for protrusions',
+  grid => {
+    const width = 297, height = 163
+    const pieces = makePieces(width, height, grid)
+    if (pieces.length > 4) pieces[0].locked = true
+    const arranged = scatter(pieces, width, height, grid, () => .3)
+    if (pieces[0].locked) expect(arranged[0]).toBe(pieces[0])
+    const shapes = shapesFor(width, height, grid)
+    const bounds = arranged.filter(p => !p.locked).map(p => {
+      const b = shapes[p.id].bounds
+      return { left: p.x + b.left, right: p.x + b.right, top: p.y + b.top, bottom: p.y + b.bottom }
+    })
+    expect(shapes.some(s => s.bounds.left < 0)).toBe(true)
+    expect(bounds.some(b => b.right < 0)).toBe(true)
+    expect(bounds.some(b => b.left > width)).toBe(true)
+    expect(bounds.some(b => b.bottom < 0)).toBe(true)
+    expect(bounds.some(b => b.top > height)).toBe(true)
+    let minClearance = Infinity
+    for (const [i, a] of bounds.entries()) {
+      expect(a.right < 0 || a.left > width || a.bottom < 0 || a.top > height).toBe(true)
+      for (let j = i + 1; j < bounds.length; j++) {
+        const b = bounds[j]
+        minClearance = Math.min(minClearance, Math.max(
+          b.left - a.right, a.left - b.right, b.top - a.bottom, a.top - b.bottom,
+        ))
+      }
     }
-  }
-  expect(minClearance).toBeGreaterThan(3.99)
-})
+    expect(minClearance).toBeGreaterThan(3.99)
+  },
+)
