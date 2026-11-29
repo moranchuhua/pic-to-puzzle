@@ -1,0 +1,67 @@
+import { expect, it } from 'vitest'
+import { makePieces } from './game'
+import { scatter, shapesFor, trace } from './jigsaw'
+
+it('rebuilds deterministic complementary Béziers with a straight outer frame', () => {
+  const grid = { rows: 3, cols: 4 }
+  const pieces = makePieces(107, 89, grid)
+  const shapes = shapesFor(107, 89, grid)
+  expect(shapesFor(107, 89, grid)).toEqual(shapes)
+  const absolute = (id: number, side: number, reverse = false) => {
+    const { targetX, targetY } = pieces[id]
+    const translate = ({ x, y }: { x: number; y: number }) =>
+      [Number((x + targetX).toFixed(8)), Number((y + targetY).toFixed(8))]
+    const segments = shapes[id].sides[side].slice()
+    return (reverse ? segments.reverse() : segments).map(({ start, end, controls }) =>
+      (reverse ? [end, ...controls?.slice().reverse() ?? [], start] :
+        [start, ...controls ?? [], end]).map(translate))
+  }
+  for (const { id, row, col } of pieces) {
+    if (!row) expect(shapes[id].sides[0]).toHaveLength(1)
+    if (!col) expect(shapes[id].sides[3]).toHaveLength(1)
+    if (row === grid.rows - 1) expect(shapes[id].sides[2]).toHaveLength(1)
+    else expect(absolute(id, 2, true)).toEqual(absolute(id + grid.cols, 0))
+    if (col === grid.cols - 1) expect(shapes[id].sides[1]).toHaveLength(1)
+    else expect(absolute(id, 1)).toEqual(absolute(id + 1, 3, true))
+    for (const [i, segment] of shapes[id].segments.entries()) {
+      expect(segment.end).toEqual(shapes[id].segments[(i + 1) % shapes[id].segments.length].start)
+    }
+  }
+  expect(shapes[0].sides[1]).toHaveLength(5)
+  let curves = 0, closed = false
+  trace({
+    moveTo() {}, lineTo() {}, closePath() { closed = true },
+    bezierCurveTo(...values: number[]) {
+      expect(values.every(Number.isFinite)).toBe(true)
+      curves++
+    },
+  }, shapes[0].segments)
+  expect(curves).toBe(10)
+  expect(closed).toBe(true)
+})
+
+it('organizes 400 pieces with clearance for protrusions and preserves locked pieces', () => {
+  const grid = { rows: 20, cols: 20 }
+  const width = 297, height = 163
+  const pieces = makePieces(width, height, grid)
+  pieces[0].locked = true
+  const arranged = scatter(pieces, width, height, grid, () => .3)
+  expect(arranged[0]).toBe(pieces[0])
+  const shapes = shapesFor(width, height, grid)
+  const bounds = arranged.slice(1).map(p => {
+    const b = shapes[p.id].bounds
+    return { left: p.x + b.left, right: p.x + b.right, top: p.y + b.top, bottom: p.y + b.bottom }
+  })
+  expect(shapes.some(s => s.bounds.left < 0)).toBe(true)
+  let minClearance = Infinity
+  for (const [i, a] of bounds.entries()) {
+    expect(a.right < 0 || a.left > width).toBe(true)
+    for (let j = i + 1; j < bounds.length; j++) {
+      const b = bounds[j]
+      minClearance = Math.min(minClearance, Math.max(
+        b.left - a.right, a.left - b.right, b.top - a.bottom, a.top - b.bottom,
+      ))
+    }
+  }
+  expect(minClearance).toBeGreaterThan(3.99)
+})
