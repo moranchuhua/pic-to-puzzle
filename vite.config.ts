@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import type { Plugin } from 'vite'
+import { puzzleThumbnails } from './vite/puzzleThumbnails.ts'
 
 function offline(): Plugin {
   return {
@@ -57,7 +58,7 @@ self.addEventListener('fetch', event => {
 
 export default defineConfig({
   base: './',
-  plugins: [react(), offline()],
+  plugins: [react(), puzzleThumbnails(), offline()],
   // 开发时提前预打包画布依赖，避免首次进入拼图时触发依赖重新优化并刷新页面。
   optimizeDeps: { include: ['konva/lib/Core', 'react-konva/lib/ReactKonvaCore.js'] },
   build: {

@@ -1,5 +1,6 @@
 import { Buffer } from 'node:buffer'
 import { open, unlink } from 'node:fs/promises'
+import type { Response } from '@playwright/test'
 import {
   canvasImage, drag, expect, firstBuiltinPicture, record, selectGrid, start, statValue, test, workspace,
 } from './game-test'
@@ -89,8 +90,7 @@ test.describe('replacing a local picture with a built-in picture', () => {
 
     await openGallery()
     const name = await picture.innerText()
-    const imageUrl = await picture.locator('img').evaluate((img: HTMLImageElement) => img.src)
-    const matchesImage = (url: URL) => url.href === imageUrl
+    const matchesImage = '**/media/puzzles/*'
     await gallery.getByRole('button', { name: '返回' }).click()
     await expect(gallery).toBeHidden()
     await expect(openBuiltin).toBeFocused()
@@ -105,6 +105,7 @@ test.describe('replacing a local picture with a built-in picture', () => {
     await picture.click()
     await expect(page.getByRole('alert')).toContainText('无法加载内置图片')
     await expect(settings).toBeHidden()
+    await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeEnabled()
     expect((await record(page)).pieces).toEqual(before.pieces)
     await page.unroute(matchesImage)
 
@@ -112,6 +113,7 @@ test.describe('replacing a local picture with a built-in picture', () => {
     await picture.click()
     await settings.getByRole('button', { name: '取消' }).click()
     await expect(settings).toBeHidden()
+    await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeEnabled()
     await expect(statValue(page, '已归位')).toHaveText('1 / 4')
     expect((await record(page)).pieces).toEqual(before.pieces)
 
@@ -121,6 +123,134 @@ test.describe('replacing a local picture with a built-in picture', () => {
     await page.getByRole('dialog', { name: '覆盖当前游戏' })
       .getByRole('button', { name: '覆盖并开始' }).click()
     expect(await record(page)).toMatchObject({ name, moves: 0 })
+  })
+})
+
+test.describe('built-in picture preparation', () => {
+  test.use({ serviceWorkers: 'block', hasTouch: true })
+
+  test('loads small thumbnails and keeps difficulty edits made before the original arrives', async ({ page }) => {
+    const originals: string[] = []
+    const thumbnails: Response[] = []
+    page.on('request', request => {
+      const { pathname } = new URL(request.url())
+      if (pathname.startsWith('/media/puzzles/')) originals.push(pathname)
+    })
+    page.on('response', response => {
+      if (/\/assets\/puzzle-thumbnail-[^/]+\.webp$/.test(response.url())) thumbnails.push(response)
+    })
+    let releaseOriginal = () => {}
+    const originalGate = new Promise<void>(resolve => { releaseOriginal = resolve })
+    await page.route('**/media/puzzles/miku.jpg', async route => {
+      await originalGate
+      await route.continue()
+    })
+
+    try {
+      await page.setViewportSize({ width: 320, height: 640 })
+      await page.goto('/')
+      await page.getByRole('button', { name: '选择内置图片' }).press('Enter')
+      const gallery = page.getByRole('dialog', { name: '选择内置图片' })
+      const images = gallery.locator('img')
+      await expect(images).toHaveCount(2)
+      await expect.poll(() => images.evaluateAll(elements => elements.map(image =>
+        image instanceof HTMLImageElement ? Math.max(image.naturalWidth, image.naturalHeight) : 0,
+      ))).toEqual([320, 320])
+      expect(originals).toEqual([])
+      expect(thumbnails).toHaveLength(2)
+      for (const thumbnail of thumbnails) expect((await thumbnail.body()).byteLength).toBeLessThanOrEqual(64 * 1024)
+
+      const picture = gallery.getByRole('button', { name: 'miku', exact: true })
+      const thumbnailUrl = await picture.locator('img').getAttribute('src')
+      await picture.press('Enter')
+      const settings = page.getByRole('dialog', { name: '设置拼图' })
+      const preview = settings.getByRole('img', { name: '完整图片预览' })
+      await expect(preview).toHaveAttribute('src', thumbnailUrl ?? '')
+      await expect(settings.getByRole('button', { name: '正在准备图片…' })).toBeDisabled()
+      await expect.poll(() => originals).toEqual(['/media/puzzles/miku.jpg'])
+      await selectGrid(page, '3', '4')
+      await expect(settings.getByText('3 行 × 4 列 · 共 12 块')).toBeVisible()
+
+      releaseOriginal()
+      const begin = settings.getByRole('button', { name: '开始拼图' })
+      await expect(begin).toBeEnabled()
+      await expect(preview).toHaveAttribute('src', /^blob:/)
+      await expect(settings.getByRole('textbox', { name: '行数' })).toHaveValue('3')
+      await expect(settings.getByRole('textbox', { name: '列数' })).toHaveValue('4')
+      await begin.click()
+      expect(await record(page)).toMatchObject({ name: 'miku', rows: 3, cols: 4, width: 1800, height: 1271 })
+    } finally {
+      releaseOriginal()
+    }
+  })
+
+  test('cancels the original download by touch', async ({ page }) => {
+    let releaseOriginal = () => {}
+    const originalGate = new Promise<void>(resolve => { releaseOriginal = resolve })
+    await page.route('**/media/puzzles/gundam.jpg', async route => {
+      await originalGate
+      await route.abort()
+    })
+    try {
+      await page.goto('/')
+      await page.setViewportSize({ width: 320, height: 640 })
+      const original = page.waitForEvent('requestfailed', request => request.url().endsWith('/media/puzzles/gundam.jpg'))
+      const open = page.getByRole('button', { name: '选择内置图片' })
+      await open.tap()
+      const gallery = page.getByRole('dialog', { name: '选择内置图片' })
+      await firstBuiltinPicture(gallery).tap()
+      const settings = page.getByRole('dialog', { name: '设置拼图' })
+      await expect(settings.getByRole('button', { name: '正在准备图片…' })).toBeDisabled()
+      await settings.getByRole('button', { name: '取消' }).tap()
+      expect((await original).failure()?.errorText).toBe('net::ERR_ABORTED')
+      await expect(settings).toBeHidden()
+      await expect(open).toBeEnabled()
+      await expect(page.getByRole('alert')).toHaveCount(0)
+    } finally {
+      releaseOriginal()
+    }
+  })
+
+  test('ignores a late PNG conversion after cancelling with Escape', async ({ page }) => {
+    await page.goto('/')
+    await page.evaluate(() => {
+      const toBlob = HTMLCanvasElement.prototype.toBlob
+      HTMLCanvasElement.prototype.toBlob = function (callback, ...args) {
+        HTMLCanvasElement.prototype.toBlob = toBlob
+        toBlob.call(this, blob => {
+          document.addEventListener('release-working-picture', () => callback(blob), { once: true })
+          document.documentElement.dataset.workingPictureHeld = 'true'
+        }, ...args)
+      }
+    })
+    const open = page.getByRole('button', { name: '选择内置图片' })
+    const gallery = page.getByRole('dialog', { name: '选择内置图片' })
+    const settings = page.getByRole('dialog', { name: '设置拼图' })
+    await open.click()
+    await firstBuiltinPicture(gallery).click()
+    await expect(settings.getByRole('button', { name: '正在准备图片…' })).toBeDisabled()
+    await expect(page.locator('html')).toHaveAttribute('data-working-picture-held', 'true')
+    await page.keyboard.press('Escape')
+    await expect(settings).toBeHidden()
+    await expect(open).toBeEnabled()
+
+    const decoded = await page.evaluate(async () => {
+      const createObjectURL = URL.createObjectURL
+      let count = 0
+      URL.createObjectURL = blob => { count++; return createObjectURL(blob) }
+      try {
+        document.dispatchEvent(new Event('release-working-picture'))
+        await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+        return count
+      } finally {
+        URL.createObjectURL = createObjectURL
+      }
+    })
+    expect(decoded).toBe(0)
+    await open.click()
+    await gallery.getByRole('button', { name: 'miku', exact: true }).click()
+    await expect(settings.getByRole('button', { name: '开始拼图' })).toBeEnabled()
+    await expect(settings.getByText('miku', { exact: true })).toBeVisible()
   })
 })
 

@@ -15,7 +15,7 @@ npm run dev
 
 ## 添加内置图片
 
-把 `.jpg`、`.jpeg`、`.png` 或 `.webp` 图片直接放进 [`src/assets/puzzles/`](src/assets/puzzles/)，扩展名大小写均可。图片列表按文件名排序，名称取文件名去掉扩展名后的部分。重新运行 `npm run build` 并部署 `dist/` 即可更新列表和离线缓存，无需编辑代码或清单。图片需要符合下方的大小和尺寸要求。
+把 `.jpg`、`.jpeg`、`.png` 或 `.webp` 图片直接放进 [`src/assets/puzzles/`](src/assets/puzzles/)，扩展名大小写均可。图片列表按文件名排序，名称取文件名去掉扩展名后的部分。开发服务器和生产构建会自动生成 WebP 缩略图，选中后开始准备工作图。重新运行 `npm run build` 并部署 `dist/` 即可更新列表和离线缓存，无需编辑代码或清单。图片需要符合下方的大小和尺寸要求。
 
 ## 图片与操作
 

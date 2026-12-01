@@ -15,7 +15,11 @@ import { Dialog } from '../shared/Dialog'
 import ui from '../shared/Ui.module.css'
 import styles from './App.module.css'
 
-type Settings = { picture: Picture; image: HTMLImageElement; edit: boolean; resume: boolean; hidden: number }
+type SettingsSession = { resume: boolean; hidden: number }
+type Settings = SettingsSession & (
+  | { kind: 'preparing'; picture: BuiltinPicture; edit: false }
+  | { kind: 'ready'; picture: Picture; image: HTMLImageElement; edit: boolean; thumbnailUrl?: string }
+)
 type Confirm = { label: string; text: string; action: () => void | Promise<void> }
 
 // 协调选图、开局和存档。拼图进度由 Zustand 管理，弹窗状态留在应用层。
@@ -39,6 +43,7 @@ function App() {
   const [round, setRound] = useState(0)
   const fileInput = useRef<HTMLInputElement>(null)
   const hiddenCount = useRef(0)
+  const pictureRequest = useRef<AbortController>(null)
   const restoreInProgress = useRef(false)
   const flushSave = useRef<() => Promise<void>>(undefined)
 
@@ -62,6 +67,8 @@ function App() {
   }, [storage])
 
   useEffect(() => watchOffline(setOffline), [])
+
+  useEffect(() => () => pictureRequest.current?.abort(), [])
 
   useEffect(() => {
     const writer = saveQueue(setStatus, storage.write)
@@ -99,37 +106,61 @@ function App() {
     }
   }, [storage])
 
-  function openSettings(picture: Picture, decoded: HTMLImageElement, edit: boolean) {
+  function pauseForSettings(): SettingsSession {
     const state = useGame.getState()
     const resume = Boolean(state.game && !state.paused && !complete(state.game))
     if (resume) state.pause()
-    setSettings({ picture, image: decoded, resume, edit, hidden: hiddenCount.current })
+    return { resume, hidden: hiddenCount.current }
   }
 
   // 只有弹窗打开前在进行的游戏才自动继续。期间切到过后台，仍需手动继续。
-  function cancelSettings() {
-    if (settings?.resume && settings.hidden === hiddenCount.current && !document.hidden) useGame.getState().resume()
+  function closeSettings(session: SettingsSession) {
+    if (session.resume && session.hidden === hiddenCount.current && !document.hidden) useGame.getState().resume()
     setSettings(undefined)
   }
 
+  function cancelSettings() {
+    if (!settings) return
+    if (settings.kind === 'preparing') {
+      pictureRequest.current?.abort()
+      pictureRequest.current = null
+      setBusy(false)
+    }
+    closeSettings(settings)
+  }
+
   async function selectPicture(source: File | BuiltinPicture) {
-    if (busy || settings || confirm || preview) return
+    if (busy || pictureRequest.current || settings || confirm || preview) return
+    const request = new AbortController()
+    pictureRequest.current = request
     const visibility = hiddenCount.current
+    const builtin = source instanceof File ? undefined : source
     setPicturePicker(undefined)
     setError('')
     setBusy(true)
+    const session = builtin && pauseForSettings()
+    if (builtin && session) setSettings({ ...session, kind: 'preparing', picture: builtin, edit: false })
     try {
-      // 两种来源共用导入校验和工作图格式。成功后只打开设置，确认开局时才替换当前局。
-      const file = source instanceof File ? source : await fetchPicture(source.url, source.name)
+      // 两种来源共用校验和工作图格式，确认开局时才替换当前局。
+      const file = source instanceof File ? source : await fetchPicture(source.url, source.name, request.signal)
+      if (request.signal.aborted) return
       const picture = await importPicture(file)
+      if (request.signal.aborted) return
       const decoded = await decode(picture.blob)
+      if (request.signal.aborted) return
       // 处理图片期间若切到过后台，先保留暂停状态，避免取消设置时自动继续。
       if (visibility !== hiddenCount.current || document.hidden) useGame.getState().pause()
-      openSettings(picture, decoded, false)
+      setSettings({ ...(session ?? pauseForSettings()), kind: 'ready', picture, image: decoded,
+        edit: false, thumbnailUrl: builtin?.thumbnailUrl })
     } catch (reason) {
+      if (request.signal.aborted) return
+      if (session) closeSettings(session)
       setError(reason instanceof Error ? reason.message : '图片处理失败，请重试。')
     } finally {
-      setBusy(false)
+      if (pictureRequest.current === request && !request.signal.aborted) {
+        pictureRequest.current = null
+        setBusy(false)
+      }
     }
   }
 
@@ -191,7 +222,7 @@ function App() {
   }
 
   function editDifficulty() {
-    if (game && image) openSettings(game, image, true)
+    if (game && image) setSettings({ ...pauseForSettings(), kind: 'ready', picture: game, image, edit: true })
   }
 
   function pickFile() {
@@ -253,9 +284,12 @@ function App() {
         </footer>
       </>}
     </Dialog>}
-    {settings && <SettingsDialog picture={settings.picture} edit={settings.edit} current={game} cancel={cancelSettings} storageLoading={loadingSave}
-      start={(grid, difficulty) => overwrite(settings.edit ? '确认应用' : '覆盖并开始',
-        () => startRound(settings.picture, settings.image, grid, difficulty))} />}
+    {settings && <SettingsDialog picture={settings.picture}
+      thumbnailUrl={settings.kind === 'ready' ? settings.thumbnailUrl : settings.picture.thumbnailUrl}
+      previewBlob={settings.kind === 'ready' ? settings.picture.blob : undefined}
+      edit={settings.edit} current={game} cancel={cancelSettings} storageLoading={loadingSave}
+      start={settings.kind === 'ready' ? (grid, difficulty) => overwrite(settings.edit ? '确认应用' : '覆盖并开始',
+        () => startRound(settings.picture, settings.image, grid, difficulty)) : undefined} />}
     {confirm && <Dialog title={confirm.label === '删除存档' ? '删除本地存档' : '覆盖当前游戏'}
       close={() => setConfirm(undefined)}>
       <header className={ui.dialogHeader}>

@@ -1,7 +1,6 @@
 import type { Picture } from '../game/rules'
+import { maxPictureBytes, maxSourcePixels, workingPictureSize } from '../shared/pictureSize'
 
-const maxBytes = 60 * 1024 * 1024
-const maxSourcePixels = 40_000_000
 const pngSignature = [137, 80, 78, 71, 13, 10, 26, 10]
 const unreadable = '无法解码此图片，文件可能已损坏。'
 
@@ -79,11 +78,12 @@ export async function decode(blob: Blob): Promise<HTMLImageElement> {
 }
 
 // 将内置资源包装成 File，name 是难度弹窗和存档使用的显示名称。
-export async function fetchPicture(url: string, name: string): Promise<File> {
+export async function fetchPicture(url: string, name: string, signal: AbortSignal): Promise<File> {
   try {
-    const response = await fetch(url)
+    const response = await fetch(url, { signal })
     if (response.ok) return new File([await response.blob()], name)
-  } catch {
+  } catch (reason) {
+    if (signal.aborted) throw reason
     // 网络中断和响应读取失败共用同一条提示。
   }
   throw new Error('无法加载内置图片，请重试。')
@@ -91,7 +91,7 @@ export async function fetchPicture(url: string, name: string): Promise<File> {
 
 // 解码前检查文件体积和原图像素数，最终返回画布与存档共用的 PNG 工作图。
 export async function importPicture(file: File): Promise<Picture> {
-  if (file.size > maxBytes) throw new Error('图片超过 60 MiB，请选择较小的文件。')
+  if (file.size > maxPictureBytes) throw new Error('图片超过 60 MiB，请选择较小的文件。')
   // 先检查文件签名，再用浏览器解码确认图片完整。扩展名和文件声明的 MIME 类型都可能不准确。
   const b = new Uint8Array(await file.slice(0, 30).arrayBuffer())
   const png = pngSignature.every((byte, i) => byte === b[i])
@@ -108,9 +108,7 @@ export async function importPicture(file: File): Promise<Picture> {
   } catch {
     throw new Error(unreadable)
   }
-  const scale = Math.min(1, 1800 / Math.max(image.naturalWidth, image.naturalHeight))
-  const width = Math.round(image.naturalWidth * scale)
-  const height = Math.round(image.naturalHeight * scale)
+  const { width, height } = workingPictureSize(image.naturalWidth, image.naturalHeight)
   if (Math.min(width, height) < 20) throw new Error('缩放后的图片宽和高都必须至少为 20 像素。')
   const canvas = document.createElement('canvas')
   canvas.width = width

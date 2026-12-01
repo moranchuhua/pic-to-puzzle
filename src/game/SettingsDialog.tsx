@@ -7,18 +7,21 @@ import ui from '../shared/Ui.module.css'
 import styles from './SettingsDialog.module.css'
 
 type Props = {
-  picture: Picture
+  picture: Pick<Picture, 'name' | 'width' | 'height'>
+  thumbnailUrl?: string
+  previewBlob?: Blob
   edit: boolean
   current: Game | null
   storageLoading: boolean
   cancel: () => void
-  start: (grid: Grid, difficulty: Difficulty) => void
+  start?: (grid: Grid, difficulty: Difficulty) => void
 }
 
 // edit 模式沿用当前局的难度。提交回调接收已验证的行列数和难度选项。
-export function SettingsDialog({ picture, edit, current, storageLoading, cancel, start }: Props) {
+export function SettingsDialog({ picture, thumbnailUrl, previewBlob, edit, current, storageLoading, cancel, start }: Props) {
   const [choice, setChoice] = useState<Difficulty>(edit && current ? current.difficulty : 2)
-  const recommendations = useMemo(() => presets.map(p => recommend(p.size, picture.width, picture.height)), [picture])
+  const { width, height } = picture
+  const recommendations = useMemo(() => presets.map(p => recommend(p.size, width, height)), [width, height])
   // 保留输入原文，允许用户暂时清空字段，并在提交前拒绝空值和科学计数法等写法。
   const [draft, setDraft] = useState<{ rows: string; cols: string }>()
   const initial = edit && current ? current : recommendations[2]
@@ -26,7 +29,7 @@ export function SettingsDialog({ picture, edit, current, storageLoading, cancel,
   const grid = choice === 'custom' ? { rows: Number(rows), cols: Number(cols) } : recommendations[choice]
   const valid = /^[0-9]+$/.test(rows) && /^[0-9]+$/.test(cols)
   const allowed = (choice !== 'custom' || valid) && validGrid(grid, picture.width, picture.height)
-  const url = usePictureUrl(picture.blob)
+  const url = usePictureUrl(previewBlob) ?? thumbnailUrl
 
   return <Dialog title={edit ? '修改难度' : '设置拼图'} close={cancel} className={styles.settings}>
     <header className={ui.dialogHeader}>
@@ -38,7 +41,7 @@ export function SettingsDialog({ picture, edit, current, storageLoading, cancel,
         {url && <img src={url} alt="完整图片预览" />}
         <figcaption title={picture.name}>{picture.name}</figcaption>
       </figure>
-      <form id="puzzle-settings" onSubmit={e => { e.preventDefault(); if (allowed && !storageLoading) start(grid, choice) }}>
+      <form id="puzzle-settings" onSubmit={e => { e.preventDefault(); if (allowed && !storageLoading) start?.(grid, choice) }}>
         <fieldset>
           <legend>拼图难度</legend>
           <div className={styles.choices}>
@@ -70,9 +73,11 @@ export function SettingsDialog({ picture, edit, current, storageLoading, cancel,
     </div>
     <footer className={ui.actions}>
       <button onClick={cancel}>取消</button>
-      <button className={ui.primary} disabled={!allowed || storageLoading} type="submit" form="puzzle-settings">
-        {storageLoading ? '正在读取存档…' : edit ? '应用难度' : '开始拼图'}
-      </button>
+      <span aria-live="polite">
+        <button className={ui.primary} disabled={!allowed || !start || storageLoading} type="submit" form="puzzle-settings">
+          {!start ? '正在准备图片…' : storageLoading ? '正在读取存档…' : edit ? '应用难度' : '开始拼图'}
+        </button>
+      </span>
     </footer>
   </Dialog>
 }

@@ -53,6 +53,12 @@ test('starts a built-in puzzle offline under a subdirectory', async ({ page, con
     return paths.filter((_, index) => !cached[index])
   }, mediaPaths)
   expect(missingMedia).toEqual([])
+  const cachedThumbnails = await page.evaluate(async () => {
+    const names = await caches.keys()
+    const cache = await caches.open(names.find(name => name.startsWith('pic-to-puzzle-'))!)
+    return (await cache.keys()).filter(request => /\/workshop\/assets\/puzzle-thumbnail-.*\.webp$/.test(request.url)).length
+  })
+  expect(cachedThumbnails).toBe(2)
 
   await context.setOffline(true)
   await page.reload()
@@ -61,6 +67,7 @@ test('starts a built-in puzzle offline under a subdirectory', async ({ page, con
   await page.getByRole('button', { name: '选择内置图片' }).click()
   const picture = firstBuiltinPicture(page.getByRole('dialog', { name: '选择内置图片' }))
   const name = await picture.innerText()
+  await expect(picture.locator('img')).toHaveAttribute('src', /puzzle-thumbnail-.*\.webp$/)
   await expect.poll(() => picture.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
   await picture.click()
   await expect(page.getByRole('dialog', { name: '设置拼图' })).toBeVisible()
