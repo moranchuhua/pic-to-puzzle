@@ -139,7 +139,7 @@ export function GameScreen({ game, image, round, busy, status, offline, preview,
       </section>
 
       <div className={styles.workbench}>
-        <section className={styles.workspace} aria-label="工作区">
+        <section className={styles.workspace} aria-label="工作区" onContextMenu={event => event.preventDefault()}>
           {done ? <div className={styles.results}>
             <div className={styles.resultImage}>{gameUrl && <img src={gameUrl} alt="已完成的完整拼图" />}</div>
             <div>

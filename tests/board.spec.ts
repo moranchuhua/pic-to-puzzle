@@ -1,4 +1,18 @@
+import type { Locator } from '@playwright/test'
 import { drag, expect, firstBuiltinPicture, record, screen, start, statValue, test, workspace } from './game-test'
+
+test('blocks the browser context menu only inside the puzzle workspace', async ({ page }) => {
+  await page.goto('/')
+  await start(page)
+  const allowsContextMenu = (target: Locator) => target.evaluate(element =>
+    element.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })))
+
+  expect(await allowsContextMenu(workspace(page).locator('canvas').last())).toBe(false)
+  expect(await allowsContextMenu(page.getByRole('heading', { name: '参考原图' }))).toBe(true)
+
+  await page.getByRole('button', { name: '暂停', exact: true }).click()
+  expect(await allowsContextMenu(page.getByRole('heading', { name: '拼图已暂停' }))).toBe(false)
+})
 
 test('keeps button shortcuts and completes the board with the keyboard', async ({ page }) => {
   await page.goto('/')
@@ -118,7 +132,11 @@ test('preview is button-only and both guide layers update real board pixels inde
   await expect.poll(boardPixels).toEqual(both)
 
   const preview = page.getByRole('dialog', { name: '完整原图' })
-  await page.getByRole('heading', { name: '参考原图' }).click()
+  const referenceHeading = page.getByRole('heading', { name: '参考原图' })
+  const sidebar = page.getByRole('complementary', { name: '辅助工具' })
+  await expect(referenceHeading).toHaveCSS('text-align', 'center')
+  await expect(sidebar.getByText('山色.png', { exact: true })).toHaveCSS('text-align', 'center')
+  await referenceHeading.click()
   await page.getByRole('img', { name: '参考原图缩略图' }).click()
   await expect(preview).toBeHidden()
   await page.getByRole('button', { name: '查看完整原图' }).click()
@@ -242,6 +260,8 @@ test.describe('tablet', () => {
     await start(page)
     await page.getByRole('button', { name: '辅助工具' }).tap()
     const drawer = page.getByRole('dialog', { name: '辅助工具' })
+    await expect(drawer.getByRole('heading', { name: '参考原图' })).toHaveCSS('text-align', 'center')
+    await expect(drawer.getByText('山色.png', { exact: true })).toHaveCSS('text-align', 'center')
     await expect(drawer.getByRole('switch', { name: '显示拼图轮廓' })).toBeChecked()
     const numbers = drawer.getByRole('switch', { name: '显示序号' })
     await numbers.tap()
