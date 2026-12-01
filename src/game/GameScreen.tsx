@@ -68,6 +68,7 @@ export function GameScreen({ game, image, round, busy, status, offline, preview,
   const [guide, setGuide] = useState(true)
   const [opacity, setOpacity] = useState(20)
   const [outlines, setOutlines] = useState(true)
+  const [showNumbers, setShowNumbers] = useState(false)
   const [zoom, setZoom] = useState(1)
   const tools = useRef<BoardTools>(null)
   const resultHeading = useRef<HTMLHeadingElement>(null)
@@ -104,6 +105,10 @@ export function GameScreen({ game, image, round, busy, status, offline, preview,
       </label>
       <label className={styles.toggle}><span>显示拼图轮廓</span>
         <input type="checkbox" role="switch" checked={outlines} onChange={e => setOutlines(e.target.checked)} />
+      </label>
+      <label className={styles.toggle}><span>显示序号</span>
+        <input type="checkbox" role="switch" checked={showNumbers} disabled={done}
+          onChange={e => setShowNumbers(e.target.checked)} />
       </label>
     </section>
     <section className={styles.sideActions}>
@@ -152,7 +157,7 @@ export function GameScreen({ game, image, round, busy, status, offline, preview,
             <p>重新加载后，可从首页恢复已保存的进度。</p>
           </div>}><Suspense fallback={<div className={styles.cover}>正在加载拼图工作区…</div>}>
             <Board key={round} game={game} image={image} paused={paused} guide={guide}
-              opacity={opacity} outlines={outlines} tools={tools} onZoom={setZoom} />
+              opacity={opacity} outlines={outlines} showNumbers={showNumbers} tools={tools} onZoom={setZoom} />
             {paused && <div className={styles.cover}>
               <h2>拼图已暂停</h2>
               <button className={ui.primary} onClick={() => useGame.getState().resume()}>继续拼图</button>

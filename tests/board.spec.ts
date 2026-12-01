@@ -3,6 +3,7 @@ import { drag, expect, firstBuiltinPicture, record, screen, start, statValue, te
 test('keeps button shortcuts and completes the board with the keyboard', async ({ page }) => {
   await page.goto('/')
   await start(page)
+  await page.getByRole('switch', { name: '显示序号' }).check()
   const game = await record(page)
   const board = workspace(page)
   const pause = page.getByRole('button', { name: '暂停', exact: true })
@@ -136,9 +137,80 @@ test('preview is button-only and both guide layers update real board pixels inde
   await expect(preview).toBeHidden()
 })
 
+type DrawnNumber = { id: number; x: number; y: number }
+
+test('matches the drawn piece numbers to their targets and follows the active piece', async ({ page }) => {
+  await page.goto('/')
+  await start(page)
+  const { pieces } = await record(page)
+  const board = workspace(page)
+  const toggle = page.getByRole('switch', { name: '显示序号' })
+  await expect(toggle).not.toBeChecked()
+
+  // 捕获各层最后一次绘制的数字和屏幕坐标，同时保留真实绘制。
+  await board.locator('canvas').evaluateAll(canvases => {
+    const numbers: DrawnNumber[][] = canvases.map(() => [])
+    const proto = CanvasRenderingContext2D.prototype
+    const clearRect = proto.clearRect
+    const fillText = proto.fillText
+    proto.clearRect = function (...args) {
+      const layer = canvases.indexOf(this.canvas)
+      if (layer >= 0) numbers[layer] = []
+      clearRect.apply(this, args)
+    }
+    proto.fillText = function (...args) {
+      const layer = canvases.indexOf(this.canvas)
+      if (layer >= 0) {
+        const [label, x, y] = args
+        const p = this.getTransform().transformPoint({ x, y })
+        const rect = this.canvas.getBoundingClientRect()
+        const ratio = Math.min(2, window.devicePixelRatio || 1)
+        numbers[layer].push({ id: Number(label), x: Math.round(rect.left + p.x / ratio),
+          y: Math.round(rect.top + p.y / ratio) })
+      }
+      fillText.apply(this, args)
+    }
+    Object.assign(window, { readPuzzleNumbers: () => numbers.map(layer => [...layer].sort((a, b) => a.id - b.id)) })
+  })
+  const drawn = () => page.evaluate(() => (window as unknown as { readPuzzleNumbers(): DrawnNumber[][] }).readPuzzleNumbers())
+  const center = async (piece: (typeof pieces)[number], target = false) => {
+    const { x, y } = await screen(page, piece, target)
+    return { id: piece.id + 1, x: Math.round(x), y: Math.round(y) }
+  }
+
+  await toggle.check()
+  await page.getByRole('switch', { name: '显示参考底图' }).uncheck()
+  await page.getByRole('switch', { name: '显示拼图轮廓' }).uncheck()
+  const targets = await Promise.all(pieces.map(piece => center(piece, true)))
+  const resting = await Promise.all(pieces.map(piece => center(piece)))
+  await expect.poll(drawn).toEqual([targets, resting, []])
+  expect(await record(page)).toMatchObject({ moves: 0, started: false, pieces })
+
+  const from = await screen(page, pieces[0])
+  const to = await screen(page, pieces[0], true)
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(to.x, to.y, { steps: 10 })
+  await expect.poll(async () => {
+    const [base, loose, active] = await drawn()
+    // 指针事件可能取整，拖动中的编号中心允许有少量像素偏差。
+    return [base, loose, active.map(number => ({
+      id: number.id,
+      nearTarget: Math.abs(number.x - to.x) <= 2 && Math.abs(number.y - to.y) <= 2,
+    }))]
+  }).toEqual([targets, resting.slice(1), [{ id: 1, nearTarget: true }]])
+  await page.mouse.up()
+  await expect(statValue(page, '已归位')).toHaveText('1 / 4')
+  await expect.poll(drawn).toEqual([targets.slice(1), [targets[0], ...resting.slice(1)], []])
+
+  await toggle.uncheck()
+  await expect.poll(drawn).toEqual([[], [], []])
+})
+
 test('zoom, anchored wheel, space pan and resize preserve piece positions', async ({ page }) => {
   await page.goto('/')
   await start(page)
+  await page.getByRole('switch', { name: '显示序号' }).check()
   const { pieces } = await record(page)
   const before = await screen(page, pieces[0])
   await page.getByRole('button', { name: '放大' }).click()
@@ -171,6 +243,9 @@ test.describe('tablet', () => {
     await page.getByRole('button', { name: '辅助工具' }).tap()
     const drawer = page.getByRole('dialog', { name: '辅助工具' })
     await expect(drawer.getByRole('switch', { name: '显示拼图轮廓' })).toBeChecked()
+    const numbers = drawer.getByRole('switch', { name: '显示序号' })
+    await numbers.tap()
+    await expect(numbers).toBeChecked()
     await page.screenshot({ path: info.outputPath('tablet-tools.png'), scale: 'css' })
     await drawer.getByRole('button', { name: '关闭工具' }).tap()
     const box = (await workspace(page).boundingBox())!
@@ -201,6 +276,7 @@ test.describe('tablet', () => {
 test('400 pieces move with real drawing isolated to the active layer', async ({ page }) => {
   await page.goto('/')
   await start(page, 20, 20)
+  await page.getByRole('switch', { name: '显示序号' }).check()
   const { pieces } = await record(page)
   // 记录各图层的真实清屏和绘图调用，同时让原绘制流程正常执行。
   await workspace(page).locator('canvas').evaluateAll(elements => {

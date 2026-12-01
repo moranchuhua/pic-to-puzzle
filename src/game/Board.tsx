@@ -3,7 +3,7 @@ import type { KeyboardEvent as ReactKeyboardEvent, Ref } from 'react'
 import Konva from 'konva/lib/Core'
 import { Stage, Layer } from 'react-konva/lib/ReactKonvaCore.js'
 import { toWorld } from './rules'
-import type { Game, Point, View } from './rules'
+import type { Game, Piece, Point, View } from './rules'
 import { shapesFor, trace } from './jigsaw'
 import { useGame } from './store'
 import styles from './Board.module.css'
@@ -16,7 +16,7 @@ const boardFill = '#f5f8ff'
 export type BoardTools = { fit(): void; zoom(factor: number): void }
 type Props = {
   game: Game; image: HTMLImageElement; paused: boolean
-  guide: boolean; opacity: number; outlines: boolean
+  guide: boolean; opacity: number; outlines: boolean; showNumbers: boolean
   tools: Ref<BoardTools>; onZoom: (scale: number) => void
 }
 type Drag = { node: Konva.Shape; origin: Point; index: number; keyboard?: true }
@@ -25,7 +25,26 @@ const directions: Record<string, Point> = {
   ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 },
 }
 
-function Board({ game, image, paused, guide, opacity, outlines, tools, onZoom }: Props) {
+function drawNumber(ctx: Konva.Context, piece: Piece, scale: number, x = 0, y = 0) {
+  const label = String(piece.id + 1)
+  // 将数字限制在格子中心，避免盖住凹口，也限制放大后在屏幕上的字号。
+  const fontSize = Math.min(piece.height * .42, piece.width * .68 / label.length, 24 / scale)
+  const centerX = x + piece.width / 2
+  const centerY = y + piece.height / 2
+  ctx.save()
+  ctx.font = `700 ${fontSize}px sans-serif`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.lineJoin = 'round'
+  ctx.lineWidth = fontSize * .18
+  ctx.strokeStyle = '#162d4d'
+  ctx.strokeText(label, centerX, centerY)
+  ctx.fillStyle = '#fff'
+  ctx.fillText(label, centerX, centerY)
+  ctx.restore()
+}
+
+function Board({ game, image, paused, guide, opacity, outlines, showNumbers, tools, onZoom }: Props) {
   const { width, height, rows, cols, pieces } = game
   const host = useRef<HTMLDivElement>(null)
   const stage = useRef<Konva.Stage>(null)
@@ -37,6 +56,8 @@ function Board({ game, image, paused, guide, opacity, outlines, tools, onZoom }:
   const [keyboardStatus, setKeyboardStatus] = useState('')
   const keyboardHelp = useId()
   const nodes = useRef<Konva.Shape[]>([])
+  const numbersVisible = useRef(showNumbers)
+  const numberedLockedCount = showNumbers ? pieces.filter(p => p.locked).length : 0
   const view = useRef<View>({ x: 0, y: 0, scale: 1 })
   const [size, setSize] = useState({ width: 1, height: 1 })
   const shapes = useMemo(() => shapesFor(width, height, { rows, cols }), [width, height, rows, cols])
@@ -124,6 +145,12 @@ function Board({ game, image, paused, guide, opacity, outlines, tools, onZoom }:
           ctx.strokeStyle = '#90a6ce'
           ctx.lineWidth *= .65
           ctx.stroke()
+        }
+        if (numbersVisible.current) {
+          // 归位后由碎片绘制该位置的编号，底板只绘制尚未归位的目标。
+          for (const p of useGame.getState().game?.pieces ?? []) {
+            if (!p.locked) drawNumber(ctx, p, view.current.scale, p.targetX, p.targetY)
+          }
         }
       },
     })
@@ -245,6 +272,7 @@ function Board({ game, image, paused, guide, opacity, outlines, tools, onZoom }:
           ctx.save()
           ctx.clip()
           ctx.drawImage(image, sx, sy, sw, sh, sx - p.targetX, sy - p.targetY, sw, sh)
+          if (numbersVisible.current) drawNumber(ctx, p, view.current.scale)
           ctx.restore()
           const highlighted = shape.getAttr('keyboardSelected') === true
           ctx.strokeStyle = highlighted ? '#2452c5' : '#162d4d66'
@@ -289,6 +317,16 @@ function Board({ game, image, paused, guide, opacity, outlines, tools, onZoom }:
       nodes.current = []
     }
   }, [image, shapes, width, height, cancelDrag, returnNode])
+
+  useLayoutEffect(() => {
+    const toggled = numbersVisible.current !== showNumbers
+    numbersVisible.current = showNumbers
+    if (toggled || showNumbers) base.current?.batchDraw()
+    if (toggled) {
+      resting.current?.batchDraw()
+      active.current?.batchDraw()
+    }
+  }, [showNumbers, numberedLockedCount])
 
   useLayoutEffect(() => {
     if (paused) {
@@ -398,5 +436,5 @@ function Board({ game, image, paused, guide, opacity, outlines, tools, onZoom }:
 
 export default memo(Board, (a, b) =>
   a.game.pieces === b.game.pieces && a.image === b.image && a.paused === b.paused &&
-  a.guide === b.guide && a.opacity === b.opacity && a.outlines === b.outlines,
+  a.guide === b.guide && a.opacity === b.opacity && a.outlines === b.outlines && a.showNumbers === b.showNumbers,
 )
